@@ -36,7 +36,16 @@ Each board is defined in one place (`src/nandland_studio/boards/registry.py`) al
 
 > **Note on the Go Board clock:** The VQ100 package has no *Phase-Locked Loop* (PLL, a circuit that multiplies or divides clock frequencies). Designs on the Go Board clock from `i_Clk` (pin 15, 25 MHz), and the studio catches `SB_PLL40` blocks early so you get a clear message instead of a cryptic router error.
 
-## Getting started on Windows
+## Install
+
+Download the latest release from [GitHub Releases](https://github.com/russell-merrick/nandland-studio/releases):
+
+- **Windows:** Run **`Nandland-Studio-Setup.exe`**. It installs per-user (no Admin prompt), sets up Start Menu and Desktop shortcuts, and includes Python and the entire FPGA toolchain.
+- **macOS (Apple Silicon):** Open **`Nandland-Studio-macOS-arm64.dmg`** and drag **Nandland Studio** to Applications (right-click → **Open** the first time since it's ad-hoc signed).
+
+Your projects are saved in `~/Documents/NandlandStudio` (override with `NANDLAND_STUDIO_DATA`), so upgrading won't touch your code.
+
+## Running from source (Windows)
 
 ```powershell
 py -3.12 -m venv .venv
@@ -82,7 +91,8 @@ The test suite runs real Verilog and VHDL-2008 builds against the bundled toolch
 
 Pushing to `main` or tagging `v*` triggers `.github/workflows/build_release.yml` on Windows and macOS runners. Because `oss-cad-suite` for Windows doesn't ship GHDL, `scripts/bundle_toolchain.py` pulls Yosys, nextpnr, and IceStorm from `oss-cad-suite` and pairs them with GHDL in `toolchain/windows-x64/ghdl`. Releases publish:
 
-- `Nandland-Studio-Windows-x64.zip`
+- `Nandland-Studio-Setup.exe` (Windows installer)
+- `Nandland-Studio-Windows-x64.zip` (portable Windows build)
 - `Nandland-Studio-macOS-AppleSilicon.zip`
 - `Nandland-Studio-macOS-arm64.dmg`
 

@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
+import shutil
+import subprocess
 import sys
 import threading
 import webbrowser
 from pathlib import Path
 
 from nandland_studio import __version__
-from nandland_studio.toolchain.paths import build_dir
+from nandland_studio.toolchain.paths import build_dir, data_root
 from nandland_studio.toolchain.runner import build_project, simulate_project
 
 
@@ -76,7 +79,53 @@ def cli_flash(bin_path: str | None) -> int:
     return 0
 
 
+def _ensure_stdio() -> None:
+    """Windowless PyInstaller builds on Windows set sys.stdout/stderr to None; uvicorn needs streams."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    stream = None
+    try:
+        log_dir = data_root()
+        log_dir.mkdir(parents=True, exist_ok=True)
+        stream = open(log_dir / "nandland-studio.log", "a", encoding="utf-8", errors="replace")
+    except OSError:
+        stream = open(os.devnull, "w", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
+
+
+def _open_studio_window(url: str) -> None:
+    """Open Nandland Studio as an app window in Edge/Chrome on Windows, or fall back to the default browser."""
+    if sys.platform == "win32":
+        candidates = [
+            Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(os.environ.get("ProgramFiles", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+            Path(os.environ.get("ProgramFiles", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(os.environ.get("ProgramFiles(x86)", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe",
+        ]
+        for exe in candidates:
+            if exe.is_file():
+                try:
+                    subprocess.Popen([str(exe), f"--app={url}"])
+                    return
+                except OSError:
+                    pass
+        for name in ("msedge", "chrome"):
+            found = shutil.which(name)
+            if found:
+                try:
+                    subprocess.Popen([found, f"--app={url}"])
+                    return
+                except OSError:
+                    pass
+    webbrowser.open(url)
+
+
 def serve(port: int, open_browser: bool) -> None:
+    _ensure_stdio()
     import uvicorn
 
     from nandland_studio.server import app
@@ -86,7 +135,7 @@ def serve(port: int, open_browser: bool) -> None:
     if sys.stdout is not None:
         print(f"Nandland Studio {__version__} at {url}", flush=True)
     if open_browser:
-        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.7, lambda: _open_studio_window(url)).start()
     use_colors = bool(sys.stdout is not None and hasattr(sys.stdout, "isatty") and sys.stdout.isatty())
     uvicorn.run(app, host="127.0.0.1", port=chosen, log_level="info", use_colors=use_colors)
 

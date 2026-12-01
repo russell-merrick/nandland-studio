@@ -164,11 +164,13 @@ def test_spec_and_release_workflow_are_valid():
         "darwin-arm64",
         "bundle_toolchain.py",
         "codesign",
+        "Nandland-Studio-Setup.exe",
         "Nandland-Studio-Windows-x64.zip",
         "Nandland-Studio-macOS-AppleSilicon.zip",
         "Nandland-Studio-macOS-arm64.dmg",
     ):
         assert token in workflow, token
+    assert (ROOT / "installer" / "nandland_studio.iss").is_file()
 
 
 def test_windows_toolchain_binaries_run():
