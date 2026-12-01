@@ -377,15 +377,14 @@ html[data-theme="pink2"] button.primary {
 }
 .badge.on .conn-dot { background: var(--green); animation: pulse-dot 2.2s ease-in-out infinite; }
 
-.actions { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; }
-.action-unit { display: inline-flex; align-items: center; gap: 0.1875rem; }
+.actions { margin-left: auto; display: flex; gap: 0.375rem; align-items: center; }
 .action-help {
-  width: 1.0625rem;
-  height: 1.0625rem;
+  width: 1.125rem;
+  height: 1.125rem;
   padding: 0;
   border-radius: 99px;
-  font-size: 0.65625rem;
-  line-height: 0.9375rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
   color: var(--muted);
   background: transparent;
   border: 1px solid var(--line);
@@ -1028,6 +1027,13 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 .card-help[hidden] { display: none; }
 .card-help strong { display: block; margin-bottom: 4px; color: var(--text); }
 .card-help p { margin: 0 0 0.5625rem; color: var(--muted); }
+.card-help p:empty { display: none; }
+.card-help-list { display: flex; flex-direction: column; gap: 0.5625rem; margin-top: 0.25rem; }
+.card-help-list[hidden] { display: none; }
+.card-help-item strong { display: block; font-size: 0.78125rem; margin-bottom: 2px; color: var(--text); }
+.card-help-item span { display: block; font-size: 0.75rem; line-height: 1.4; color: var(--muted); }
+.card-help-item a { display: inline-block; margin-top: 2px; font-size: 0.71875rem; color: var(--amber-2); text-decoration: none; }
+.card-help-item a:hover { text-decoration: underline; }
 .card-help-link {
   display: inline-flex;
   align-items: center;
