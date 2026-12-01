@@ -2001,11 +2001,6 @@ function remember() {
 
 function setHasBitstream(flag) {
   hasBitstream = Boolean(flag);
-  const btn = document.getElementById("btn-flash-only");
-  btn.disabled = busy || !hasBitstream;
-  btn.title = hasBitstream
-    ? "Program the last built top.bin without rebuilding"
-    : "Synthesize a design first to generate top.bin";
 }
 
 function setActive(name) {
@@ -2799,24 +2794,27 @@ function renderProblems(items) {
   const errCount = diagnostics.filter((d) => d.severity !== "warning").length;
   const warnCount = diagnostics.filter((d) => d.severity === "warning").length;
   const badge = document.getElementById("problems-badge");
+  const drawer = document.getElementById("problems-drawer");
+  const drawerTitle = document.getElementById("problems-drawer-title");
   const total = errCount + warnCount;
   if (total === 0) {
     badge.hidden = true;
+    drawer.hidden = true;
   } else {
     badge.hidden = false;
     badge.textContent = errCount > 0 ? `${errCount}E ${warnCount}W` : `${warnCount}W`;
     badge.className = errCount > 0 ? "tab-badge" : "tab-badge warn-only";
+    const parts = [];
+    if (errCount > 0) parts.push(`${errCount} ${errCount === 1 ? "error" : "errors"}`);
+    if (warnCount > 0) parts.push(`${warnCount} ${warnCount === 1 ? "warning" : "warnings"}`);
+    drawerTitle.textContent = parts.join(" · ");
+    drawer.classList.toggle("warn-only", errCount === 0);
+    drawer.hidden = false;
   }
 
   const list = document.getElementById("problems-list");
   list.innerHTML = "";
-  if (total === 0) {
-    const empty = document.createElement("div");
-    empty.className = "problems-empty";
-    empty.textContent = "No errors or warnings.";
-    list.appendChild(empty);
-    return;
-  }
+  if (total === 0) return;
 
   for (const item of diagnostics) {
     const row = document.createElement("div");
@@ -3481,18 +3479,18 @@ function updateUartStatus(message) {
 function showConsole(which) {
   const panes = [
     ["log", "tab-log", "log-panel"],
-    ["problems", "tab-problems", "problems-panel"],
     ["uart", "tab-uart", "uart-panel"],
     ["wave", "tab-wave", "wave-panel"],
   ];
+  const resolved = which === "problems" ? "log" : which;
   for (const [id, tabId, panelId] of panes) {
-    const on = which === id;
+    const on = resolved === id;
     document.getElementById(panelId).hidden = !on;
     const tab = document.getElementById(tabId);
     tab.classList.toggle("on", on);
     tab.setAttribute("aria-selected", on ? "true" : "false");
   }
-  if (which === "wave") requestAnimationFrame(drawWaveform);
+  if (resolved === "wave") requestAnimationFrame(drawWaveform);
 }
 
 /* ---------- Build, Simulate, Flash, Erase, Cancel ---------- */
@@ -3502,7 +3500,6 @@ function setBusy(value, allowCancel = false) {
   document.getElementById("btn-sim").disabled = value;
   document.getElementById("btn-build").disabled = value;
   document.getElementById("btn-flash").disabled = value;
-  document.getElementById("btn-flash-only").disabled = value || !hasBitstream;
   document.getElementById("btn-erase").disabled = value;
   document.getElementById("btn-board-picker").disabled = value;
   document.getElementById("btn-cancel").hidden = !(value && allowCancel);
@@ -4919,14 +4916,15 @@ document.getElementById("btn-settings").onclick = (event) => {
 
 document.getElementById("btn-sim").onclick = runSimulate;
 document.getElementById("btn-build").onclick = () => build(false);
-document.getElementById("btn-flash-only").onclick = flashOnly;
 document.getElementById("btn-flash").onclick = () => build(true);
 document.getElementById("btn-cancel").onclick = cancelActiveOp;
 
 document.getElementById("tab-log").onclick = () => showConsole("log");
-document.getElementById("tab-problems").onclick = () => showConsole("problems");
 document.getElementById("tab-uart").onclick = () => showConsole("uart");
 document.getElementById("tab-wave").onclick = () => showConsole("wave");
+document.getElementById("problems-drawer-close").onclick = () => {
+  document.getElementById("problems-drawer").hidden = true;
+};
 
 document.getElementById("log-filter").oninput = applyLogFilter;
 document.getElementById("log-clear").onclick = clearLogs;

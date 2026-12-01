@@ -52,21 +52,17 @@
         <span>Synthesize</span>
       </button>
 
-      <div class="btn-group">
-        <button id="btn-flash-only" type="button" class="btn-ico" disabled title="Flash the last built bitstream without rebuilding">
-          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5L3.5 9H8l-1 5.5L12.5 7H8l1-5.5z"/></svg>
-          <span>Flash</span>
-        </button>
-        <button id="btn-flash" type="button" class="primary btn-ico" title="Build your design and program the board">
-          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
-          <span>Build &amp; Flash</span>
-        </button>
-      </div>
+      <button id="btn-flash" type="button" class="btn-ico" title="Build your design and program the FPGA">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
+        <span>Build + Program FPGA</span>
+      </button>
 
       <button id="btn-cancel" type="button" class="danger btn-ico" hidden title="Cancel active build or simulation">
         <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>
         <span>Cancel</span>
       </button>
+
+      <span class="actions-sep" aria-hidden="true"></span>
 
       <button id="btn-help" type="button" class="btn-ico icon-only" aria-haspopup="dialog" aria-label="About Nandland Studio &amp; Help" title="About Nandland Studio &amp; Help">
         <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.1-1.7 1.4-1.7 2.4M8 11.7v.3"/></svg>
@@ -696,9 +692,8 @@
 
       <div class="console">
         <div class="pane-title" role="tablist">
-          <button type="button" class="tab on" role="tab" id="tab-log" aria-selected="true" aria-controls="log-panel">Build &amp; Flash Logs</button>
-          <button type="button" class="tab" role="tab" id="tab-problems" aria-selected="false" aria-controls="problems-panel">
-            Problems <span id="problems-badge" class="tab-badge" hidden>0</span>
+          <button type="button" class="tab on" role="tab" id="tab-log" aria-selected="true" aria-controls="log-panel">
+            Build Logs <span id="problems-badge" class="tab-badge" hidden>0</span>
           </button>
           <button type="button" class="tab" role="tab" id="tab-uart" aria-selected="false" aria-controls="uart-panel">UART</button>
           <button type="button" class="tab" role="tab" id="tab-wave" aria-selected="false" aria-controls="wave-panel">Waveform</button>
@@ -715,11 +710,14 @@
             <button type="button" id="log-clear">Clear</button>
           </div>
           <div id="log" class="log-view"></div>
-        </div>
-
-        <div id="problems-panel" role="tabpanel" hidden>
-          <div id="problems-list" class="problems-list">
-            <div class="problems-empty">No errors or warnings.</div>
+          <div id="problems-drawer" class="problems-drawer" hidden>
+            <div class="problems-drawer-head">
+              <span id="problems-drawer-title" class="problems-drawer-title">Problems</span>
+              <button type="button" id="problems-drawer-close" class="icon-btn ghost" title="Dismiss problems" aria-label="Dismiss problems">
+                <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+              </button>
+            </div>
+            <div id="problems-list" class="problems-list"></div>
           </div>
         </div>
 
