@@ -1986,7 +1986,7 @@ function closeFindBar() {
 /* ---------- Project & file management ---------- */
 
 function remember() {
-  if (active) files.set(active, editor.getValue());
+  if (active && files.has(active)) files.set(active, editor.getValue());
 }
 
 function setHasBitstream(flag) {
@@ -2356,7 +2356,7 @@ async function removeFile(name) {
   });
   if (!ok) return;
   const body = await post({ action: "delete", name });
-  if (!body.ok) {
+  if (!body.ok && body.status !== 404) {
     appendLog(typeof body.detail === "string" ? body.detail : `Could not remove ${name}`);
     return;
   }
@@ -2651,6 +2651,7 @@ async function loadTemplateById(id) {
     renderProjects(created.projects || ["default"]);
     files.clear();
     savedContent.clear();
+    active = null;
     mode = "replace";
   }
 
@@ -2663,6 +2664,7 @@ async function loadTemplateById(id) {
   if (replace) {
     files.clear();
     savedContent.clear();
+    active = null;
     projectMeta = { ...projectMeta, top: null, pullups: [] };
   }
   const loadedFiles = (body.files && body.files.length)

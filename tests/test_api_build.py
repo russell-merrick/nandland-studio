@@ -9,10 +9,16 @@ from fastapi.testclient import TestClient
 
 from nandland_studio.server import app
 from nandland_studio.toolchain.parser import parse_errors, parse_stats
-from nandland_studio.toolchain.paths import build_dir, tool_env, tool_path, toolchain_root
+from nandland_studio.toolchain.paths import (
+    build_dir,
+    host_target,
+    missing_tools,
+    tool_env,
+    tool_path,
+    toolchain_root,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = "python scripts/bundle_toolchain.py --target windows-x64"
 
 
 def _source(name: str) -> str:
@@ -20,17 +26,12 @@ def _source(name: str) -> str:
 
 
 def _require_tools() -> None:
-    root = ROOT / "toolchain" / "windows-x64"
-    needed = {
-        "yosys.exe": root / "bin" / "yosys.exe",
-        "nextpnr-ice40.exe": root / "bin" / "nextpnr-ice40.exe",
-        "icepack.exe": root / "bin" / "icepack.exe",
-        "icetime.exe": root / "bin" / "icetime.exe",
-        "ghdl.exe": root / "ghdl" / "bin" / "ghdl.exe",
-    }
-    missing = [name for name, path in needed.items() if not path.is_file()]
+    missing = missing_tools()
     if missing:
-        pytest.fail(f"Toolchain is not bundled. Missing {', '.join(missing)}. Run: {BUNDLE}")
+        pytest.fail(
+            f"Toolchain is not bundled. Missing {', '.join(missing)}. "
+            f"Run: python scripts/bundle_toolchain.py --target {host_target()}"
+        )
 
 
 def test_index_static_and_websocket():

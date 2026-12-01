@@ -30,6 +30,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("windows-x64", "darwin-arm64", "darwin-x64")
 BIN_TOOLS = {"yosys", "yosys-abc", "nextpnr-ice40", "icepack", "icetime", "ghdl", "iverilog", "vvp"}
+DARWIN_LIBEXEC_EXTRA = {"realpath", "ivl", "ivlpp", "ghdl1-llvm", "ghdl1-mcode", "ghdl1-gcc"}
 USER_AGENT = "nandland-studio-bundler"
 GHDL_UCRT_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-ucrt64.zip"
 GHDL_MINGW_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-mingw64.zip"
@@ -181,7 +182,7 @@ def classify(name: str, target: str) -> str | None:
         return None
     if target.startswith("darwin") and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
         stem = Path(filename).stem.lower()
-        if lower.endswith(".dylib") or stem in BIN_TOOLS:
+        if lower.endswith(".dylib") or stem in BIN_TOOLS or stem in DARWIN_LIBEXEC_EXTRA or lower in DARWIN_LIBEXEC_EXTRA:
             return f"libexec/{filename}"
         return None
     if target.startswith("darwin") and "lib" in parts and lower.endswith(".dylib"):
@@ -233,7 +234,11 @@ def _apply_mode(path: Path, member: tarfile.TarInfo, relative: str) -> None:
     if sys.platform == "win32":
         return
     mode = (member.mode & 0o777) or 0o644
-    if relative.startswith(("bin/", "libexec/")) and not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf")):
+    mode |= 0o200  # keep owner-writable so macOS codesign can sign bundled Mach-O files
+    if (
+        relative.startswith(("bin/", "libexec/"))
+        and not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf"))
+    ) or relative in {"lib/ivl/ivl", "lib/ivl/ivlpp"}:
         mode |= 0o755
     try:
         os.chmod(path, mode)
@@ -277,34 +282,48 @@ def extract_tgz(archive: Path, dest: Path, target: str) -> None:
     log(f"kept {written} files from {archive.name}")
 
 
+def _norm_tar_path(name: str) -> str:
+    return os.path.normpath(name.replace("\\", "/")).replace("\\", "/")
+
+
 def _materialize_symlinks(tar: tarfile.TarFile, dest: Path, symlinks: list[tuple[str, str, str]], target: str) -> None:
-    unresolved: list[tuple[str, str]] = []
-    for relative, linkname, member_name in symlinks:
-        parent = member_name.rsplit("/", 1)[0] if "/" in member_name else ""
-        target_name = linkname if linkname.startswith("/") else f"{parent}/{linkname}".replace("/./", "/")
-        target_name = os.path.normpath(target_name).replace("\\", "/")
-        local = classify(target_name, target)
-        # The link target may already have been written under its classified path.
-        if local and (dest / local).exists():
-            _copy_local(dest / local, safe_dest(dest, relative))
-            continue
-        unresolved.append((relative, target_name))
-    if not unresolved:
+    if not symlinks:
         return
-    wanted = {name: rel for rel, name in unresolved}
-    for member in tar.getmembers():
-        name = member.name.replace("\\", "/")
-        if name not in wanted or not member.isfile():
+    by_name = {_norm_tar_path(member.name): member for member in tar.getmembers()}
+    for relative, linkname, member_name in symlinks:
+        cur_name = member_name
+        cur_link = linkname
+        resolved: tarfile.TarInfo | None = None
+        for _ in range(8):
+            parent = cur_name.rsplit("/", 1)[0] if "/" in cur_name else ""
+            target_name = cur_link if cur_link.startswith("/") else f"{parent}/{cur_link}"
+            target_norm = _norm_tar_path(target_name)
+            local = classify(target_norm, target)
+            if local and (dest / local).exists():
+                _copy_local(dest / local, safe_dest(dest, relative))
+                resolved = None
+                break
+            candidate = by_name.get(target_norm)
+            if candidate is None:
+                break
+            if candidate.isfile():
+                resolved = candidate
+                break
+            if candidate.issym() or candidate.islnk():
+                cur_name = candidate.name
+                cur_link = candidate.linkname
+                continue
+            break
+        if resolved is None:
             continue
-        handle = tar.extractfile(member)
+        handle = tar.extractfile(resolved)
         if handle is None:
             continue
-        relative = wanted[name]
         path = safe_dest(dest, relative)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("wb") as out:
             shutil.copyfileobj(handle, out)
-        _apply_mode(path, member, relative)
+        _apply_mode(path, resolved, relative)
 
 
 def _copy_local(src: Path, dest: Path) -> None:
@@ -513,7 +532,7 @@ def _versions_ok(root: Path) -> bool:
             ok = False
             continue
         code, output = _run([str(path), *args], root)
-        tail = " ".join(output.split())[:180]
+        tail = " ".join(output.split())[:500]
         if code not in codes:
             log(f"FAIL {name} exit {code}: {tail}")
             if path.suffix == ".exe":
