@@ -17,7 +17,13 @@ PAGE0 = bytes.fromhex("11030102000000")
 class FakeTransport:
     """Byte pipe that understands the MPSSE opcodes this programmer sends."""
 
-    def __init__(self, *, cdone: bool = True, jedec: tuple[int, int, int] = (0xEF, 0x30, 0x11)) -> None:
+    def __init__(
+        self,
+        *,
+        cdone: bool = True,
+        jedec: tuple[int, int, int] = (0xEF, 0x30, 0x11),
+        res_id: int = 0xFF,
+    ) -> None:
         self.written = bytearray()
         self.gpio = 0x10
         self.direction = DIR_MASK
@@ -28,6 +34,7 @@ class FakeTransport:
         self.wel = False
         self.cdone = cdone
         self.jedec = jedec
+        self.res_id = res_id
         self.sleeps: list[float] = []
 
     def write(self, data: bytes) -> None:
@@ -100,6 +107,8 @@ class FakeTransport:
             return 0xFF
         if op == 0x9F and 1 <= index <= 3:
             return self.jedec[index - 1]
+        if op == 0xAB and index == 4:
+            return self.res_id
         if op == 0x05 and index == 1:
             return 0x02 if self.wel else 0x00
         if op == 0x03 and index >= 4:
@@ -201,3 +210,14 @@ def test_cdone_stuck_low_is_reported():
 def test_empty_bitstream_is_rejected():
     with pytest.raises(FlashError, match="empty"):
         FlashProgrammer(FakeTransport(), reset_delay=0, done_delay=0).program_and_verify(b"")
+
+
+def test_m25p10_electronic_signature_fallback_programs_and_verifies():
+    blob = (bytes.fromhex("5aa51234") * 256)[:1024]
+    transport = FakeTransport(jedec=(0xFF, 0xFF, 0xFF), res_id=0x10)
+    info = FlashProgrammer(transport, reset_delay=0, done_delay=0).program_and_verify(blob)
+    assert info["jedec"] == "10"
+    assert info["jedec_name"] == "M25P10"
+    assert info["verified"] is True
+    assert info["cdone"] is True
+    assert bytes(transport.flash[:1024]) == blob

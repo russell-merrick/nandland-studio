@@ -33,6 +33,15 @@ JEDEC_NAMES = {
     bytes.fromhex("c22011"): "MX25L1006",
 }
 
+# Older ST/Micron M25P10 chips (used on many Go Boards) do not answer 0x9F (RDID),
+# but return their 1-byte Electronic Signature via 0xAB (RES + 3 dummy bytes).
+RES_NAMES = {
+    0x10: "M25P10",
+    0x11: "M25P20",
+    0x12: "M25P40",
+    0x13: "M25P80",
+}
+
 Progress = Callable[[int, str], None]
 
 
@@ -108,16 +117,22 @@ class FlashProgrammer:
         self._progress = progress or (lambda _percent, _note="": None)
         self.gpio = HOLD_RESET
 
-    def _wake_and_read_jedec(self) -> bytes:
+    def _wake_and_read_jedec(self) -> tuple[bytes, str]:
         self._write_only(bytes((0xAB,)))
         self.transport.sleep(0.001 if self.reset_delay else 0.0)
         jedec_raw = self._xfer(bytes((0x9F, 0x00, 0x00, 0x00)))
         jedec = bytes(jedec_raw[1:4])
-        if len(jedec) != 3 or jedec in (b"\xff\xff\xff", b"\x00\x00\x00"):
-            raise FlashError(
-                "SPI flash did not answer a JEDEC ID. CRESET was held low, then 0xAB and 0x9F were sent."
-            )
-        return jedec
+        if len(jedec) == 3 and jedec not in (b"\xff\xff\xff", b"\x00\x00\x00"):
+            return jedec, JEDEC_NAMES.get(jedec, "unknown")
+        # Fallback for M25P10 / older SPI flash chips that answer 0xAB (RES) instead of 0x9F (RDID).
+        res_raw = self._xfer(bytes((0xAB, 0x00, 0x00, 0x00, 0x00)))
+        if len(res_raw) == 5 and res_raw[4] not in (0x00, 0xFF):
+            sig = res_raw[4]
+            return bytes((sig,)), RES_NAMES.get(sig, f"SPI-RES-{sig:02x}")
+        raise FlashError(
+            f"SPI flash did not answer a JEDEC ID (0x9F={jedec.hex()}, 0xAB={res_raw[-1:].hex()}). "
+            "CRESET was held low, then 0xAB and 0x9F were sent."
+        )
 
     def _safe_release_bus(self, *, release_reset: bool) -> None:
         """Ensure CRESET_B is released and SPI lines return to high-Z so the FPGA can boot cleanly."""
@@ -139,11 +154,12 @@ class FlashProgrammer:
             reset_held = True
             self.transport.sleep(self.reset_delay)
 
-            jedec = self._wake_and_read_jedec()
-            self._report(2, f"JEDEC {jedec.hex()} {JEDEC_NAMES.get(jedec, 'unknown')}")
+            jedec, jedec_name = self._wake_and_read_jedec()
+            self._report(2, f"Flash {jedec.hex()} ({jedec_name})")
 
             size = len(bitstream)
-            sectors = list(range(0, size, SECTOR_SIZE)) or [0]
+            sector_size = 32 * 1024 if jedec == b"\x10" else SECTOR_SIZE
+            sectors = list(range(0, size, sector_size)) or [0]
             for index, addr in enumerate(sectors):
                 self._wren()
                 self._write_only(bytes((0xD8, (addr >> 16) & 0xFF, (addr >> 8) & 0xFF, addr & 0xFF)))
@@ -182,6 +198,8 @@ class FlashProgrammer:
                 self._report(85 + int(14 * offset / size), "Verifying")
 
             self._drive(RUN_FPGA)
+            # Release SCK/MOSI/CS to high-Z so the FPGA can master the SPI bus and boot from flash.
+            self.transport.write(set_bits(RUN_FPGA, PIN_CRESET))
             reset_held = False
             self.transport.sleep(self.done_delay)
             self.transport.write(read_bits())
@@ -194,7 +212,7 @@ class FlashProgrammer:
             self._report(100, "Done")
             return {
                 "jedec": jedec.hex(),
-                "jedec_name": JEDEC_NAMES.get(jedec, "unknown"),
+                "jedec_name": jedec_name,
                 "bytes": size,
                 "verified": True,
                 "cdone": True,
@@ -213,20 +231,22 @@ class FlashProgrammer:
             reset_held = True
             self.transport.sleep(self.reset_delay)
 
-            jedec = self._wake_and_read_jedec()
-            self._report(10, f"JEDEC {jedec.hex()} {JEDEC_NAMES.get(jedec, 'unknown')}")
+            jedec, jedec_name = self._wake_and_read_jedec()
+            self._report(10, f"Flash {jedec.hex()} ({jedec_name})")
+            sector_size = 32 * 1024 if jedec == b"\x10" else SECTOR_SIZE
             for idx in range(count):
-                addr = idx * SECTOR_SIZE
+                addr = idx * sector_size
                 self._wren()
                 self._write_only(bytes((0xD8, (addr >> 16) & 0xFF, (addr >> 8) & 0xFF, addr & 0xFF)))
                 self._wait_ready(ERASE_POLL_S)
                 self._report(10 + int(85 * (idx + 1) / count), f"Erasing sector {idx + 1}/{count}")
             self._drive(RUN_FPGA)
+            self.transport.write(set_bits(RUN_FPGA, PIN_CRESET))
             reset_held = False
             self._report(100, "Flash erased")
             return {
                 "jedec": jedec.hex(),
-                "jedec_name": JEDEC_NAMES.get(jedec, "unknown"),
+                "jedec_name": jedec_name,
                 "sectors_erased": count,
             }
         finally:
