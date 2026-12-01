@@ -2,6 +2,7 @@ const STUDIO_TOKEN = (document.querySelector('meta[name="studio-token"]') || {})
 
 const files = new Map();
 const savedContent = new Map();
+const closedTabs = new Set();
 const boardsMap = new Map();
 let activeBoard = null;
 let currentProject = "default";
@@ -2001,6 +2002,7 @@ function setHasBitstream(flag) {
 function setActive(name) {
   remember();
   active = name;
+  closedTabs.delete(name);
   editor.setValue(files.get(name) || "");
   editor.setOption("mode", modeFor(name));
   applyEditorDiagnostics();
@@ -2054,6 +2056,7 @@ function renderEditorTabs() {
   const bar = document.getElementById("editor-tabs");
   bar.innerHTML = "";
   for (const name of files.keys()) {
+    if (closedTabs.has(name) && name !== active) continue;
     const tab = document.createElement("div");
     tab.className = "editor-tab" + (name === active ? " active" : "");
     tab.dataset.file = name;
@@ -2085,11 +2088,12 @@ function renderEditorTabs() {
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "tab-x";
-    closeBtn.title = `Remove ${name}`;
+    closeBtn.title = `Close ${name} (the file stays in your project)`;
+    closeBtn.setAttribute("aria-label", `Close ${name}`);
     closeBtn.innerHTML = ICO_X;
     closeBtn.onclick = (event) => {
       event.stopPropagation();
-      removeFile(name);
+      closeTab(name);
     };
     tab.appendChild(closeBtn);
     bar.appendChild(tab);
@@ -2347,6 +2351,25 @@ async function addPickedFile(file) {
   appendLog(`Added ${name}`);
 }
 
+function closeTab(name) {
+  remember();
+  closedTabs.add(name);
+  if (active !== name) {
+    renderFiles();
+    return;
+  }
+  const next = [...files.keys()].find((n) => !closedTabs.has(n));
+  if (next) {
+    setActive(next);
+    return;
+  }
+  active = null;
+  editor.setValue("");
+  clearEditorDiagnostics();
+  renderFiles();
+  updateStatusBar();
+}
+
 async function removeFile(name) {
   const ok = await openConfirmModal({
     title: "Remove File",
@@ -2363,6 +2386,7 @@ async function removeFile(name) {
   const wasActive = active === name;
   files.delete(name);
   savedContent.delete(name);
+  closedTabs.delete(name);
   if (wasActive) active = null;
   if (wasActive && files.size) {
     setActive([...files.keys()][0]);
@@ -2440,6 +2464,7 @@ async function loadProject(projectName) {
   setHasBitstream(Boolean(listed.has_bitstream));
   files.clear();
   savedContent.clear();
+  closedTabs.clear();
   active = null;
   prevStats = null;
   lastStats = null;
@@ -2651,6 +2676,7 @@ async function loadTemplateById(id) {
     renderProjects(created.projects || ["default"]);
     files.clear();
     savedContent.clear();
+    closedTabs.clear();
     active = null;
     mode = "replace";
   }
@@ -2664,6 +2690,7 @@ async function loadTemplateById(id) {
   if (replace) {
     files.clear();
     savedContent.clear();
+    closedTabs.clear();
     active = null;
     projectMeta = { ...projectMeta, top: null, pullups: [] };
   }
