@@ -102,13 +102,13 @@ const HELP = {
     url: "https://nandland.com/project-6-how-to-simulate-your-fpga-designs/",
     label: "Nandland: How to Simulate Your FPGA Designs",
   },
-  Synthesize: {
-    text: "Turns your Verilog or VHDL into real FPGA hardware — LUTs, flip-flops, routing, and a static timing check — without needing a board plugged in. Updates the Schematic, Floorplan, and resource counts.",
+  Build: {
+    text: "Synthesizes your Verilog or VHDL into real FPGA hardware — LUTs, flip-flops, routing, and a static timing check — without needing a board plugged in. Updates the Schematic, Floorplan, and resource counts.",
     url: "https://nandland.com/lesson-6-synthesizable-vs-non-synthesizable-code/",
     label: "Nandland: Synthesizable vs. Non-Synthesizable Code",
   },
-  "Build + Program FPGA": {
-    text: "Runs the full build (synthesis, place & route, timing, bitstream) and writes the result to your plugged-in FPGA board's SPI flash so it starts running immediately.",
+  Program: {
+    text: "Builds your latest code into a bitstream and writes it to your plugged-in FPGA board's SPI flash so it starts running on hardware immediately.",
     url: "https://nandland.com/project-1-your-first-go-board-project/",
     label: "Nandland: Your First Go Board Project",
   },
