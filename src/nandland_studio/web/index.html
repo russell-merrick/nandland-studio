@@ -731,6 +731,7 @@
             <label class="chk"><input id="uart-scroll" type="checkbox" checked><span>Autoscroll</span></label>
             <button type="button" id="uart-clear">Clear</button>
             <span id="uart-status">Channel B idle</span>
+            <a class="pane-help-link" href="https://nandland.com/what-is-a-uart/" target="_blank" rel="noopener noreferrer" title="Learn how UART serial works on Nandland">How UART works</a>
           </div>
           <div id="uart" class="uart-view"></div>
           <form id="uart-form">
@@ -767,6 +768,7 @@
               <option value="dec">Dec</option>
             </select>
             <span id="wave-cursor-info">Run Simulate to inspect waveforms</span>
+            <a class="pane-help-link" href="https://nandland.com/tutorial-what-is-a-testbench/" target="_blank" rel="noopener noreferrer" title="Learn how testbenches and simulation work on Nandland">What is a testbench?</a>
           </div>
           <div class="wave-body">
             <div id="wave-signals" class="wave-signals"></div>
@@ -828,6 +830,13 @@
         </div>
       </div>
       <div id="tpl-modal-list" class="tpl-modal-list"></div>
+      <div class="tpl-modal-footer">
+        <span>Want the full chapter-by-chapter walkthrough?</span>
+        <a href="https://nandland.com/book-getting-started-with-fpga/" target="_blank" rel="noopener noreferrer">
+          <span>Buy Getting Started with FPGAs</span>
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+        </a>
+      </div>
     </div>
   </div>
 
@@ -855,19 +864,12 @@
 
         <div class="about-section-title">Go deeper</div>
         <div class="about-links">
-          <a class="about-link-card" href="https://nandland.com/fpga-101/" target="_blank" rel="noopener noreferrer">
-            <div class="about-link-head">
-              <strong>Nandland FPGA 101 &amp; Tutorials</strong>
-              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
-            </div>
-            <span>Free lessons on Verilog, VHDL, LUTs, flip-flops, and simulation.</span>
-          </a>
           <a class="about-link-card" href="https://nandland.com/book-getting-started-with-fpga/" target="_blank" rel="noopener noreferrer">
             <div class="about-link-head">
-              <strong>Getting Started with FPGAs (Book)</strong>
+              <strong>Buy Getting Started with FPGAs</strong>
               <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
             </div>
-            <span>Step-by-step beginner's guide by Russell Merrick with examples in Verilog and VHDL.</span>
+            <span>Russell Merrick's beginner book with full Verilog and VHDL walkthroughs.</span>
           </a>
           <a class="about-link-card" href="https://nandland.com/the-go-board/" target="_blank" rel="noopener noreferrer">
             <div class="about-link-head">
@@ -876,6 +878,13 @@
             </div>
             <span>Board specs, hands-on projects, and where to buy a Go Board.</span>
           </a>
+          <a class="about-link-card" href="https://nandland.com/fpga-101/" target="_blank" rel="noopener noreferrer">
+            <div class="about-link-head">
+              <strong>Nandland FPGA 101</strong>
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+            </div>
+            <span>Free lessons on LUTs, flip-flops, timing, block RAM, and simulation.</span>
+          </a>
           <a class="about-link-card" href="https://github.com/russell-merrick/nandland-studio" target="_blank" rel="noopener noreferrer">
             <div class="about-link-head">
               <strong>Nandland Studio on GitHub</strong>
@@ -883,6 +892,22 @@
             </div>
             <span>MIT-licensed source code, releases, and how to add new FPGA boards.</span>
           </a>
+        </div>
+
+        <div class="about-section-title">Essential reads on Nandland</div>
+        <div class="about-reads">
+          <a href="https://nandland.com/lesson-1-what-is-an-fpga/" target="_blank" rel="noopener noreferrer">What is an FPGA?</a>
+          <a href="https://nandland.com/lesson-16-vhdl-vs-verilog-which-language-should-you-learn-first/" target="_blank" rel="noopener noreferrer">VHDL vs. Verilog: Which first?</a>
+          <a href="https://nandland.com/introduction-to-verilog-for-beginners-with-code-examples/" target="_blank" rel="noopener noreferrer">Intro to Verilog (with examples)</a>
+          <a href="https://nandland.com/introduction-to-vhdl-for-beginners-with-code-examples/" target="_blank" rel="noopener noreferrer">Intro to VHDL (with examples)</a>
+          <a href="https://nandland.com/lesson-7-what-every-software-programmer-needs-to-understand-about-hardware-design/" target="_blank" rel="noopener noreferrer">Software vs. hardware mindset</a>
+          <a href="https://nandland.com/lesson-6-synthesizable-vs-non-synthesizable-code/" target="_blank" rel="noopener noreferrer">Synthesizable vs. non-synthesizable</a>
+          <a href="https://nandland.com/blocking-vs-nonblocking-in-verilog/" target="_blank" rel="noopener noreferrer">Blocking vs. non-blocking (Verilog)</a>
+          <a href="https://nandland.com/tutorial-what-is-a-testbench/" target="_blank" rel="noopener noreferrer">What is a testbench?</a>
+          <a href="https://nandland.com/lesson-9-what-is-a-latch/" target="_blank" rel="noopener noreferrer">What is a latch (and why avoid it)?</a>
+          <a href="https://nandland.com/lesson-12-setup-and-hold-time/" target="_blank" rel="noopener noreferrer">Setup &amp; hold time</a>
+          <a href="https://nandland.com/lesson-13-metastability/" target="_blank" rel="noopener noreferrer">Metastability &amp; synchronizers</a>
+          <a href="https://nandland.com/lesson-14-crossing-clock-domains/" target="_blank" rel="noopener noreferrer">Crossing clock domains</a>
         </div>
 
         <details class="about-details">

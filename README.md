@@ -86,6 +86,12 @@ Pushing to `main` or tagging `v*` triggers `.github/workflows/build_release.yml`
 - `Nandland-Studio-macOS-AppleSilicon.zip`
 - `Nandland-Studio-macOS-arm64.dmg`
 
+## Learn more
+
+- **[Getting Started with FPGAs](https://nandland.com/book-getting-started-with-fpga/)** — Russell Merrick's beginner book walking through Verilog, VHDL, and the Go Board projects.
+- **[Nandland FPGA 101](https://nandland.com/fpga-101/)** — Free articles on LUTs, flip-flops, timing, testbenches, block RAM, and UART.
+- **[The Nandland Go Board](https://nandland.com/the-go-board/)** — Hardware specs, projects, and where to buy a board.
+
 ## Licenses
 
 Nandland Studio is MIT-licensed. See [LICENSE](LICENSE).

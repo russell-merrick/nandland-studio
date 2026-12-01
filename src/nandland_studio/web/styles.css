@@ -984,6 +984,9 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 }
 .timing-path div { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
 .timing-path .ns { color: var(--muted); white-space: nowrap; }
+.timing-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 0.6875rem; }
+.timing-links a { color: var(--muted); text-decoration: none; }
+.timing-links a:hover { color: var(--amber-2); text-decoration: underline; }
 
 .card-help {
   position: fixed;
@@ -1339,6 +1342,7 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   border-radius: 6px;
   border: 1px solid var(--line);
   background: var(--panel);
+  cursor: pointer;
   font-size: 0.75rem;
   white-space: normal;
 }
@@ -1348,6 +1352,16 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 .problem-sev.warning { color: var(--amber); }
 .problem-loc { color: var(--muted); font-family: var(--mono); font-size: 0.6875rem; white-space: nowrap; }
 .problem-msg { flex: 1; font-family: var(--mono); word-break: break-word; }
+.problem-help-link { color: var(--amber-2); text-decoration: none; font-size: 0.6875rem; white-space: nowrap; }
+.problem-help-link:hover { text-decoration: underline; }
+.pane-help-link {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.pane-help-link:hover { color: var(--amber-2); text-decoration: underline; }
 
 #uart-status { margin-left: auto; color: var(--muted); font-size: 0.71875rem; font-family: var(--mono); }
 .uart-view { flex: 1; overflow: auto; padding: 0.5rem 0.625rem; font-family: var(--mono); font-size: 0.75rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
@@ -1685,6 +1699,28 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   flex-direction: column;
   gap: 0.5rem;
 }
+.tpl-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.5625rem 0.9375rem;
+  border-top: 1px solid var(--line);
+  background: var(--console);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.tpl-modal-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--amber-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tpl-modal-footer a:hover { text-decoration: underline; }
+.tpl-modal-footer a .ico { width: 0.75rem; height: 0.75rem; }
 .tpl-card {
   display: flex;
   flex-direction: column;
@@ -1853,6 +1889,18 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   line-height: 1.4;
   color: var(--muted);
 }
+.about-reads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+  gap: 0.25rem 0.875rem;
+  font-size: 0.75rem;
+}
+.about-reads a {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 0.125rem 0;
+}
+.about-reads a:hover { color: var(--amber-2); text-decoration: underline; }
 .about-details {
   border-top: 1px solid var(--line);
   padding-top: 0.5rem;

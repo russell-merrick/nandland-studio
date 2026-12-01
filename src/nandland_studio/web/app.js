@@ -2736,6 +2736,26 @@ function applyEditorDiagnostics() {
   }
 }
 
+function diagnosticHelpLink(message) {
+  const msg = String(message || "").toLowerCase();
+  if (/\blatch\b/.test(msg)) {
+    return { label: "What is a latch?", url: "https://nandland.com/lesson-9-what-is-a-latch/" };
+  }
+  if (/non-synthesizable|not synthesizable|unsynthesizable|cannot synthesize/.test(msg)) {
+    return { label: "Synthesizable code", url: "https://nandland.com/lesson-6-synthesizable-vs-non-synthesizable-code/" };
+  }
+  if (/blocking|non-blocking|nonblocking/.test(msg)) {
+    return { label: "Blocking vs. non-blocking", url: "https://nandland.com/blocking-vs-nonblocking-in-verilog/" };
+  }
+  if (/metastab|clock domain/.test(msg)) {
+    return { label: "Metastability", url: "https://nandland.com/lesson-13-metastability/" };
+  }
+  if (/setup|hold time|timing/.test(msg)) {
+    return { label: "Setup & hold time", url: "https://nandland.com/lesson-12-setup-and-hold-time/" };
+  }
+  return null;
+}
+
 function renderProblems(items) {
   diagnostics = items || [];
   applyEditorDiagnostics();
@@ -2763,9 +2783,10 @@ function renderProblems(items) {
   }
 
   for (const item of diagnostics) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "problem-item";
+    const row = document.createElement("div");
+    row.setAttribute("role", "button");
+    row.tabIndex = 0;
+    row.className = "problem-item";
     const isErr = item.severity !== "warning";
 
     const sev = document.createElement("span");
@@ -2776,15 +2797,34 @@ function renderProblems(items) {
     msg.className = "problem-msg";
     msg.textContent = item.message;
 
+    const help = diagnosticHelpLink(item.message);
+    if (help) {
+      const link = document.createElement("a");
+      link.className = "problem-help-link";
+      link.href = help.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = `${help.label} ↗`;
+      link.addEventListener("click", (e) => e.stopPropagation());
+      msg.appendChild(document.createTextNode(" "));
+      msg.appendChild(link);
+    }
+
     const loc = document.createElement("span");
     loc.className = "problem-loc";
     loc.textContent = item.file
       ? `${item.file}${item.line ? `:${item.line}` : ""}${item.column ? `:${item.column}` : ""}`
       : "build";
 
-    btn.append(sev, msg, loc);
-    btn.onclick = () => jumpToDiagnostic(item);
-    list.appendChild(btn);
+    row.append(sev, msg, loc);
+    row.onclick = () => jumpToDiagnostic(item);
+    row.onkeydown = (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest("a")) {
+        e.preventDefault();
+        jumpToDiagnostic(item);
+      }
+    };
+    list.appendChild(row);
   }
 }
 
@@ -2884,6 +2924,10 @@ function timingCard(stats, timing) {
     ${hasDetails ? `<div class="timing-drawer" hidden>
       ${metaParts ? `<div class="timing-meta">${escapeHtml(metaParts)}</div>` : ""}
       ${pathHtml}
+      <div class="timing-links">
+        <a href="https://nandland.com/lesson-11-what-is-propagation-delay/" target="_blank" rel="noopener noreferrer">Propagation delay ↗</a>
+        <a href="https://nandland.com/lesson-12-setup-and-hold-time/" target="_blank" rel="noopener noreferrer">Setup &amp; hold time ↗</a>
+      </div>
     </div>` : ""}
   </div>`;
 }

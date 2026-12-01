@@ -41,7 +41,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Build a 2-input AND gate in a Look-Up Table and test all four input pairs in simulation.",
-    "lesson_url": "https://nandland.com/project-2-the-look-up-table/",
+    "lesson_url": "https://nandland.com/lesson-4-what-is-a-look-up-table-lut/",
     "active_file": "And_Gate_Project.v",
     "files": [
       "And_Gate_Project.v",
@@ -58,7 +58,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Build a 2-input AND gate in a Look-Up Table and test all four input pairs in simulation.",
-    "lesson_url": "https://nandland.com/project-2-the-look-up-table/",
+    "lesson_url": "https://nandland.com/lesson-4-what-is-a-look-up-table-lut/",
     "active_file": "And_Gate_Project.vhd",
     "files": [
       "And_Gate_Project.vhd",
@@ -75,7 +75,7 @@
     "has_sim": false,
     "sim_stop_ns": 2000,
     "summary": "Use a clock and flip-flops to detect a button release and toggle LED 1.",
-    "lesson_url": "https://nandland.com/project-3-the-flip-flop/",
+    "lesson_url": "https://nandland.com/project-3-the-flip-flop-aka-register/",
     "active_file": "LED_Toggle_Project.v",
     "files": [
       "LED_Toggle_Project.v"
@@ -91,7 +91,7 @@
     "has_sim": false,
     "sim_stop_ns": 2000,
     "summary": "Use a clock and flip-flops to detect a button release and toggle LED 1.",
-    "lesson_url": "https://nandland.com/project-3-the-flip-flop/",
+    "lesson_url": "https://nandland.com/project-3-the-flip-flop-aka-register/",
     "active_file": "LED_Toggle_Project.vhd",
     "files": [
       "LED_Toggle_Project.vhd"
@@ -181,7 +181,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Steer a blinking counter to any of the four LEDs using Switches 1 and 2, with a Demux testbench.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/project-6-how-to-simulate-your-fpga-designs/",
     "active_file": "Demux_Count_Project_Top.v",
     "files": [
       "Demux_Count_Project_Top.v",
@@ -200,7 +200,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Steer a blinking counter to any of the four LEDs using Switches 1 and 2, with a Demux testbench.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/project-6-how-to-simulate-your-fpga-designs/",
     "active_file": "Demux_Count_Project_Top.vhd",
     "files": [
       "Demux_Count_Project_Top.vhd",
@@ -253,7 +253,7 @@
     "has_sim": true,
     "sim_stop_ns": 2000,
     "summary": "Playable Simon-Says game on the Go Board using an FSM, LFSR, debouncers, and 7-segment scoreboard.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/book-getting-started-with-fpga/",
     "active_file": "State_Machine_Game.v",
     "files": [
       "State_Machine_Project_Top.v",
@@ -275,7 +275,7 @@
     "has_sim": true,
     "sim_stop_ns": 2000,
     "summary": "Playable Simon-Says game on the Go Board using an FSM, LFSR, debouncers, and 7-segment scoreboard.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/book-getting-started-with-fpga/",
     "active_file": "State_Machine_Game.vhd",
     "files": [
       "State_Machine_Project_Top.vhd",
@@ -297,7 +297,7 @@
     "has_sim": true,
     "sim_stop_ns": 250000,
     "summary": "Simulate a 115200-baud UART transmitter wired to a UART receiver sending 0x3F.",
-    "lesson_url": "https://nandland.com/uart-serial-port-module/",
+    "lesson_url": "https://nandland.com/uart-rs-232-serial-port-com-port/",
     "active_file": "UART_TB.v",
     "files": [
       "UART_RX.v",
@@ -315,7 +315,7 @@
     "has_sim": true,
     "sim_stop_ns": 250000,
     "summary": "Simulate a 115200-baud UART transmitter and receiver exchanging serial bytes.",
-    "lesson_url": "https://nandland.com/uart-serial-port-module/",
+    "lesson_url": "https://nandland.com/uart-rs-232-serial-port-com-port/",
     "active_file": "UART_TB.vhd",
     "files": [
       "UART_RX.vhd",
@@ -333,7 +333,7 @@
     "has_sim": true,
     "sim_stop_ns": 6000,
     "summary": "Simulate VGA horizontal/vertical sync pulses driving a color-bar test pattern generator.",
-    "lesson_url": "https://nandland.com/project-9-vga-introduction/",
+    "lesson_url": "https://nandland.com/project-9-vga-introduction-driving-test-patterns-to-vga-monitor/",
     "active_file": "VGA_Sync_Pulses_TB.v",
     "files": [
       "VGA_Sync_Pulses.v",
@@ -353,7 +353,7 @@
     "has_sim": true,
     "sim_stop_ns": 6000,
     "summary": "Simulate VGA horizontal/vertical sync pulses driving a color-bar test pattern generator.",
-    "lesson_url": "https://nandland.com/project-9-vga-introduction/",
+    "lesson_url": "https://nandland.com/project-9-vga-introduction-driving-test-patterns-to-vga-monitor/",
     "active_file": "VGA_TB.vhd",
     "files": [
       "VGA_Sync_Pulses.vhd",
@@ -373,7 +373,7 @@
     "has_sim": true,
     "sim_stop_ns": 5000,
     "summary": "Simulate a Dual-Port RAM FIFO checking full, empty, almost-full, and almost-empty flags.",
-    "lesson_url": "https://nandland.com/lesson-15-what-is-a-block-ram-bram/",
+    "lesson_url": "https://nandland.com/lesson-8-what-is-a-fifo/",
     "active_file": "FIFO_TB.v",
     "files": [
       "RAM_2Port.v",
@@ -391,7 +391,7 @@
     "has_sim": true,
     "sim_stop_ns": 5000,
     "summary": "Simulate a Dual-Port RAM FIFO checking full, empty, almost-full, and almost-empty flags.",
-    "lesson_url": "https://nandland.com/lesson-15-what-is-a-block-ram-bram/",
+    "lesson_url": "https://nandland.com/lesson-8-what-is-a-fifo/",
     "active_file": "FIFO_TB.vhd",
     "files": [
       "RAM_2Port.vhd",
@@ -409,7 +409,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Classic 2-state finite state machine (locked/unlocked) with a self-checking testbench.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/book-getting-started-with-fpga/",
     "active_file": "Turnstile_Example.v",
     "files": [
       "Turnstile_Example.v",
@@ -426,7 +426,7 @@
     "has_sim": true,
     "sim_stop_ns": 500,
     "summary": "Classic 2-state finite state machine (locked/unlocked) with a self-checking testbench.",
-    "lesson_url": "https://nandland.com/the-go-board/",
+    "lesson_url": "https://nandland.com/book-getting-started-with-fpga/",
     "active_file": "Turnstile_Example.vhd",
     "files": [
       "Turnstile_Example.vhd",
