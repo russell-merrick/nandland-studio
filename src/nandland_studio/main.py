@@ -1,0 +1,123 @@
+"""Start the local studio, or build, simulate, and flash from the command line."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+from nandland_studio import __version__
+from nandland_studio.toolchain.paths import build_dir
+from nandland_studio.toolchain.runner import build_project, simulate_project
+
+
+def choose_port(preferred: int) -> int:
+    import socket
+
+    for port in range(preferred, preferred + 30):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise SystemExit(f"No free localhost port from {preferred} to {preferred + 29}")
+
+
+def _load_cli_files(files: list[str]) -> list[tuple[str, str]] | None:
+    payload = []
+    for item in files:
+        path = Path(item)
+        if not path.is_file():
+            print(f"File not found: {path}", file=sys.stderr)
+            return None
+        payload.append((path.name, path.read_text(encoding="utf-8")))
+    return payload
+
+
+def cli_build(files: list[str], top: str | None, board: str | None = None) -> int:
+    payload = _load_cli_files(files)
+    if payload is None:
+        return 2
+    result = asyncio.run(build_project(payload, top, build_dir(), on_line=print, board_id=board))
+    print(result.message)
+    return 0 if result.ok else 1
+
+
+def cli_simulate(files: list[str], top: str | None, stop_time_ns: int) -> int:
+    payload = _load_cli_files(files)
+    if payload is None:
+        return 2
+    result = asyncio.run(simulate_project(payload, top, build_dir(), stop_time_ns=stop_time_ns, on_line=print))
+    print(result.message)
+    return 0 if result.ok else 1
+
+
+def cli_flash(bin_path: str | None) -> int:
+    from nandland_studio.flasher import open_transport
+    from nandland_studio.flasher.spi_flash import FlashProgrammer
+
+    path = Path(bin_path) if bin_path else build_dir() / "top.bin"
+    if not path.is_file():
+        print(f"Bitstream not found: {path}", file=sys.stderr)
+        return 2
+    transport = open_transport()
+    try:
+        info = FlashProgrammer(
+            transport,
+            progress=lambda percent, note="": print(f"{percent:3d}% {note}"),
+        ).program_and_verify(path.read_bytes())
+    finally:
+        transport.close()
+    print(f"Verified {info['bytes']} bytes on {info['jedec_name']} ({info['jedec']}), CDONE high.")
+    return 0
+
+
+def serve(port: int, open_browser: bool) -> None:
+    import uvicorn
+
+    from nandland_studio.server import app
+
+    chosen = choose_port(port)
+    url = f"http://127.0.0.1:{chosen}"
+    if sys.stdout is not None:
+        print(f"Nandland Studio {__version__} at {url}", flush=True)
+    if open_browser:
+        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
+    use_colors = bool(sys.stdout is not None and hasattr(sys.stdout, "isatty") and sys.stdout.isatty())
+    uvicorn.run(app, host="127.0.0.1", port=chosen, log_level="info", use_colors=use_colors)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="nandland-studio", description="Nandland Studio")
+    parser.add_argument("--port", type=int, default=8420)
+    parser.add_argument("--no-browser", action="store_true")
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("serve", help="Start the studio (this is the default)")
+    build = sub.add_parser("build", help="Synthesize, place, route, and pack HDL files")
+    build.add_argument("files", nargs="+")
+    build.add_argument("--top", default=None)
+    build.add_argument("--board", default="goboard", help="Target board profile (goboard, icestick, icebreaker, upduino3)")
+    sim = sub.add_parser("simulate", help="Simulate HDL testbench files and generate a VCD")
+    sim.add_argument("files", nargs="+")
+    sim.add_argument("--top", default=None)
+    sim.add_argument("--stop-ns", type=int, default=2000)
+    flash = sub.add_parser("flash", help="Program build/top.bin onto the connected FPGA board")
+    flash.add_argument("bin", nargs="?", default=None)
+    args = parser.parse_args(argv)
+
+    if args.command == "build":
+        return cli_build(args.files, args.top, args.board)
+    if args.command == "simulate":
+        return cli_simulate(args.files, args.top, args.stop_ns)
+    if args.command == "flash":
+        return cli_flash(args.bin)
+    serve(args.port, open_browser=not args.no_browser)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

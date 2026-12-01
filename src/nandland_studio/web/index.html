@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131720">
+  <title>Nandland Studio</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <script>
+    (function () {
+      var ids = ["dark", "light", "neon", "rainbow", "pink2"];
+      var theme = "dark";
+      try {
+        var saved = localStorage.getItem("nandland-studio-theme") || localStorage.getItem("goboard-studio-theme");
+        if (ids.indexOf(saved) !== -1) theme = saved;
+        var zoom = Number(localStorage.getItem("nandland-studio-zoom") || localStorage.getItem("goboard-studio-zoom"));
+        if (zoom >= 70 && zoom <= 150) {
+          document.documentElement.style.setProperty("--ui-scale", String(zoom / 100));
+        }
+      } catch (e) {}
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/vendor/codemirror.min.css">
+  <link rel="stylesheet" href="/static/vendor/material-darker.min.css">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div class="brand" id="brand-trigger" title="Nandland Studio — choose target FPGA board">
+      <span id="brand-mark" class="mark" aria-hidden="true">NL</span>
+      <div class="brand-text">
+        <strong id="brand-title">Nandland Studio</strong>
+      </div>
+    </div>
+
+    <button id="btn-board-picker" type="button" class="board-picker-btn" aria-haspopup="dialog" title="Browse and switch supported FPGA boards">
+      <svg class="ico ico-muted" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6 1.5v2.5M10 1.5v2.5M6 12v2.5M10 12v2.5M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5"/></svg>
+      <span id="board-picker-name">Go Board</span>
+      <span id="board-picker-part" class="board-picker-part">iCE40HX1K-VQ100</span>
+      <svg class="ico ico-muted board-picker-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
+    </button>
+
+    <div id="conn" class="badge off" title="Checking FPGA board connection">
+      <span class="conn-dot" aria-hidden="true"></span>
+      <span id="conn-label">Disconnected</span>
+    </div>
+
+    <div class="actions">
+      <button id="btn-sim" type="button" class="btn-ico" title="Run HDL testbench simulation (GHDL / Icarus)">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10.5h2.5v-5h3v5h3v-5H14"/></svg>
+        <span>Simulate</span>
+      </button>
+
+      <button id="btn-build" type="button" class="btn-ico" title="Synthesize, place, route, and run icetime (Ctrl+Enter)">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5l8 4.5-8 4.5V3.5z"/></svg>
+        <span>Synthesize</span>
+      </button>
+
+      <div class="btn-group">
+        <button id="btn-flash-only" type="button" class="btn-ico" disabled title="Program the last built top.bin without rebuilding">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5L3.5 9H8l-1 5.5L12.5 7H8l1-5.5z"/></svg>
+          <span>Flash</span>
+        </button>
+        <button id="btn-flash" type="button" class="primary btn-ico" title="Synthesize and flash the target FPGA board">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
+          <span>Build &amp; Flash</span>
+        </button>
+      </div>
+
+      <button id="btn-cancel" type="button" class="danger btn-ico" hidden title="Cancel active build or simulation">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>
+        <span>Cancel</span>
+      </button>
+
+      <div class="settings-wrap">
+        <button id="btn-settings" type="button" class="btn-ico icon-only" aria-expanded="false" aria-controls="settings" aria-label="Settings" title="Settings">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>
+        </button>
+        <div id="settings" class="settings" hidden>
+          <label class="settings-field">
+            <span>Theme</span>
+            <select id="opt-theme" aria-label="Theme">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="neon">Neon</option>
+              <option value="rainbow">Rainbow</option>
+              <option value="pink2">Neon pink</option>
+            </select>
+          </label>
+          <div class="settings-field">
+            <span>Zoom</span>
+            <div class="zoom-stepper">
+              <button id="btn-zoom-out" type="button" title="Zoom out (Ctrl+-)" aria-label="Zoom out">&minus;</button>
+              <button id="btn-zoom-reset" type="button" class="zoom-val" title="Reset zoom to 100% (Ctrl+0)">100%</button>
+              <button id="btn-zoom-in" type="button" title="Zoom in (Ctrl+=)" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+          <label class="settings-field">
+            <span>UART rate</span>
+            <select id="opt-baud" aria-label="UART rate">
+              <option value="9600">9600</option>
+              <option value="19200">19200</option>
+              <option value="38400">38400</option>
+              <option value="57600">57600</option>
+              <option value="115200" selected>115200</option>
+              <option value="230400">230400</option>
+              <option value="460800">460800</option>
+              <option value="921600">921600</option>
+            </select>
+          </label>
+          <label class="settings-field">
+            <span>Simulation stop time</span>
+            <select id="opt-sim-stop" aria-label="Simulation stop time">
+              <option value="500">500 ns</option>
+              <option value="1000">1 us</option>
+              <option value="2000" selected>2 us</option>
+              <option value="5000">5 us</option>
+              <option value="10000">10 us</option>
+              <option value="50000">50 us</option>
+            </select>
+          </label>
+          <div class="settings-actions">
+            <button id="btn-erase" type="button" class="danger-outline btn-ico">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
+              <span>Erase SPI Flash</span>
+            </button>
+            <button id="btn-shutdown" type="button" class="danger-outline btn-ico" style="margin-top:6px">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v6M4.8 4.2a5 5 0 1 0 6.4 0"/></svg>
+              <span>Stop Background Server</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="pipeline-strip" class="pipeline-strip" hidden>
+    <div class="pipeline-inner">
+      <div class="stages" id="stages" aria-label="Build pipeline stages">
+        <span class="stage" data-stage="analyze"><span class="stage-dot" aria-hidden="true"></span><span>Analyze</span></span>
+        <span class="stage" data-stage="synth"><span class="stage-dot" aria-hidden="true"></span><span>Synth</span></span>
+        <span class="stage" data-stage="pnr"><span class="stage-dot" aria-hidden="true"></span><span>P&amp;R</span></span>
+        <span class="stage" data-stage="timing"><span class="stage-dot" aria-hidden="true"></span><span>Timing</span></span>
+        <span class="stage" data-stage="pack"><span class="stage-dot" aria-hidden="true"></span><span>Pack</span></span>
+        <span class="stage" data-stage="flash"><span class="stage-dot" aria-hidden="true"></span><span>Flash</span></span>
+        <span class="stage" data-stage="sim" hidden><span class="stage-dot" aria-hidden="true"></span><span>Simulate</span></span>
+      </div>
+      <div class="pipeline-sep" aria-hidden="true"></div>
+      <div class="progress-wrap">
+        <div class="progress-track"><span id="progress-fill"></span></div>
+        <span id="progress-note">Idle</span>
+        <span id="progress-timer" class="progress-timer"></span>
+        <button id="btn-dismiss-pipeline" type="button" class="icon-btn ghost" title="Dismiss status bar" aria-label="Dismiss status bar">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <main id="workspace">
+    <section class="left" id="left-pane">
+      <aside class="files" id="files-pane">
+        <span class="panel-label">Project</span>
+        <div class="project-row">
+          <select id="project-select" aria-label="Project"></select>
+          <button id="btn-new-project" type="button" class="icon-btn" title="New project" aria-label="New project">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+          </button>
+          <button id="btn-del-project" type="button" class="icon-btn" title="Delete current project" aria-label="Delete project" hidden>
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
+          </button>
+        </div>
+
+        <div class="sidebar-row">
+          <span class="panel-label">Files</span>
+          <div class="mini-btns">
+            <button id="btn-new-file" type="button" class="icon-btn" title="Create new HDL file" aria-label="New file">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h5l3 3v9H4V2zM8 7v4M6 9h4"/></svg>
+            </button>
+            <button id="btn-upload-file" type="button" class="icon-btn" title="Upload HDL file from disk" aria-label="Upload file">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10"/></svg>
+            </button>
+            <button id="btn-save-file" type="button" class="icon-btn" title="Save active file (Ctrl+S)" aria-label="Save file">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h8.5L13.5 4.5v9h-10.5v-11zM5.5 2.5v3.5h5V2.5M5.5 13.5v-4h5v4"/></svg>
+            </button>
+          </div>
+        </div>
+        <ul id="file-list"></ul>
+        <input id="add-file" type="file" accept=".v,.sv,.vhd,.vhdl" multiple hidden>
+
+        <div id="top-wrap" class="top-wrap" hidden>
+          <label class="panel-label" for="top-select">Top module</label>
+          <select id="top-select" aria-label="Top module">
+            <option value="">Auto-detect</option>
+          </select>
+        </div>
+
+        <button id="btn-template" type="button" class="btn-ico full-w">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3V3zM6 6h4M6 9h4"/></svg>
+          <span>Templates…</span>
+        </button>
+      </aside>
+
+      <div id="split-files" class="splitter vertical" role="separator" aria-orientation="vertical" title="Drag to resize sidebar"></div>
+
+      <div class="editor-col">
+        <div class="editor-tabs-bar">
+          <div id="editor-tabs" class="editor-tabs" role="tablist" aria-label="Open files"></div>
+          <button id="btn-tab-new" type="button" class="tab-add-btn" title="New HDL file" aria-label="New file">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+          </button>
+        </div>
+
+        <div id="find-bar" class="find-bar" hidden>
+          <input id="find-query" type="text" placeholder="Find (Ctrl+F)" spellcheck="false" autocomplete="off">
+          <input id="find-replace" type="text" placeholder="Replace" spellcheck="false" autocomplete="off">
+          <span id="find-count" class="find-count">0/0</span>
+          <button id="find-prev" type="button" class="icon-btn" title="Previous match" aria-label="Previous match">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4"/></svg>
+          </button>
+          <button id="find-next" type="button" class="icon-btn" title="Next match" aria-label="Next match">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+          </button>
+          <button id="find-do-replace" type="button">Replace</button>
+          <button id="find-do-all" type="button">All</button>
+          <button id="find-close" type="button" class="icon-btn ghost" title="Close (Esc)" aria-label="Close find bar">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+
+        <div class="editor-wrap">
+          <textarea id="code" spellcheck="false"></textarea>
+        </div>
+
+        <div class="editor-status">
+          <span id="status-file">No file</span>
+          <span id="status-cursor">Ln 1, Col 1</span>
+          <span id="status-lang">—</span>
+          <span id="status-top">Top: auto</span>
+          <button id="btn-find-toggle" type="button" class="status-btn btn-ico" title="Find &amp; Replace (Ctrl+F)">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4"/><path d="M10.2 10.2L14 14"/></svg>
+            <span>Find</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div id="split-main" class="splitter vertical" role="separator" aria-orientation="vertical" title="Drag to resize editor and inspector"></div>
+
+    <section class="right" id="right-pane">
+      <div class="resources" id="resources-pane">
+        <div class="pinout-bar">
+          <button id="btn-pinout" type="button" class="btn-ico" aria-expanded="false" aria-controls="pinout">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 1v2M10 1v2M6 13v2M10 13v2M1 6h2M1 10h2M13 6h2M13 10h2"/></svg>
+            <span id="btn-pinout-label">Show hardware view</span>
+          </button>
+          <button id="btn-util" type="button" class="btn-ico util-toggle" aria-expanded="false" aria-controls="util-panel" hidden>
+            <span id="util-dot" class="util-dot" aria-hidden="true"></span>
+            <span id="btn-util-label">Utilization</span>
+          </button>
+          <span id="unmapped-pill" class="warn-pill" hidden></span>
+        </div>
+
+        <div id="util-panel" class="util-panel" hidden>
+          <div class="util-head">
+            <span class="panel-label" id="util-heading">Utilization &amp; Timing</span>
+            <button id="btn-util-close" type="button" class="icon-btn ghost" title="Hide utilization" aria-label="Hide utilization">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
+          <div class="cards" id="cards"></div>
+        </div>
+
+        <div class="pinout-wrap" hidden>
+          <div class="hw-view-tabs" role="tablist" aria-label="Hardware visualization mode">
+            <button type="button" class="hw-tab on" id="hw-tab-board" data-hw="board" role="tab" aria-selected="true">Board PCB</button>
+            <button type="button" class="hw-tab" id="hw-tab-package" data-hw="package" role="tab" aria-selected="false">Package</button>
+            <button type="button" class="hw-tab" id="hw-tab-floorplan" data-hw="floorplan" role="tab" aria-selected="false">Floorplan</button>
+            <button type="button" class="hw-tab" id="hw-tab-schematic" data-hw="schematic" role="tab" aria-selected="false">Schematic</button>
+            <span class="hw-legend" id="hw-legend">
+              <span class="leg-item"><span class="leg-dot used"></span>Used</span>
+              <span class="leg-item"><span class="leg-dot unused"></span>Unused</span>
+              <span class="leg-item"><span class="leg-dot sim"></span>Live Sim</span>
+            </span>
+          </div>
+
+          <div class="pinout-scroll" id="pinout-scroll">
+            <div id="unmapped-banner" class="unmapped-banner" hidden></div>
+
+            <!-- Board PCB View -->
+            <div id="hw-pane-board">
+              <figure class="board-fig">
+                <div id="sim-play-bar" class="sim-play-bar" hidden>
+                  <button type="button" id="sim-play-btn" class="icon-btn primary-soft" title="Play/Pause simulation on virtual board">
+                    <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.5l8 4.5-8 4.5V3.5z"/></svg>
+                  </button>
+                  <input id="sim-scrubber" type="range" min="0" max="1000" value="0" aria-label="Simulation time">
+                  <span id="sim-play-time" class="sim-time">0 ns</span>
+                  <select id="sim-play-speed" aria-label="Playback speed">
+                    <option value="0.5">0.5×</option>
+                    <option value="1" selected>1×</option>
+                    <option value="3">3×</option>
+                  </select>
+                </div>
+
+                <div class="hw-viewport" id="board-viewport">
+                  <div class="hw-zoom-stage" id="board-stage">
+                    <!-- High-craft Nandland Go Board PCB SVG -->
+                    <svg id="board-svg" viewBox="0 0 760 470" role="img" aria-label="Go Board top view">
+                      <defs>
+                        <linearGradient id="pcb-purple" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#6b3fb0"/>
+                          <stop offset="52%" stop-color="#4f2988"/>
+                          <stop offset="100%" stop-color="#371964"/>
+                        </linearGradient>
+                        <linearGradient id="pcb-sheen" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="rgba(255,255,255,0.12)"/>
+                          <stop offset="100%" stop-color="rgba(0,0,0,0.14)"/>
+                        </linearGradient>
+                        <linearGradient id="metal-sheen" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#eef1f6"/>
+                          <stop offset="50%" stop-color="#bfc6d4"/>
+                          <stop offset="100%" stop-color="#8b92a3"/>
+                        </linearGradient>
+                        <linearGradient id="gold-pad" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#f2cf66"/>
+                          <stop offset="100%" stop-color="#b88b22"/>
+                        </linearGradient>
+                        <linearGradient id="ic-body" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#2c303a"/>
+                          <stop offset="100%" stop-color="#13151b"/>
+                        </linearGradient>
+                        <linearGradient id="vga-blue" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#2a62bf"/>
+                          <stop offset="100%" stop-color="#173a7a"/>
+                        </linearGradient>
+                        <filter id="led-glow" x="-70%" y="-70%" width="240%" height="240%">
+                          <feGaussianBlur stdDeviation="4" result="blur"/>
+                          <feMerge>
+                            <feMergeNode in="blur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                          </feMerge>
+                        </filter>
+                      </defs>
+
+                      <rect class="board-backdrop" width="760" height="470"/>
+
+                      <!-- PCB Substrate & Solder Mask Bevel -->
+                      <rect x="96" y="34" width="544" height="402" rx="16" fill="url(#pcb-purple)" stroke="#8b62cc" stroke-width="1.6"/>
+                      <rect x="97" y="35" width="542" height="400" rx="15" fill="url(#pcb-sheen)"/>
+                      <rect x="103" y="41" width="530" height="388" rx="11" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1"/>
+
+                      <!-- Subtle Copper Routing Traces -->
+                      <g fill="none" stroke="rgba(205,180,255,0.16)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- VGA DAC bus -->
+                        <path d="M156 100 H136 M156 112 H136 M156 124 H136 M156 136 H136 M156 148 H136 M156 160 H136 M156 172 H136"/>
+                        <!-- FPGA to Dual 7-Segment -->
+                        <path d="M280 94 H388 M280 106 H388 M280 118 H388 M280 130 H374 V142 H388 M280 142 H366 V158 H388"/>
+                        <path d="M280 82 H360 V68 H496 M280 154 H358 V168 H496"/>
+                        <!-- FPGA to LEDs & Switches -->
+                        <path d="M262 196 V212 H396 M250 196 V226 H458 V218 M238 196 V238 H516 V218"/>
+                        <path d="M226 196 V278 H402 M214 196 V356 H402"/>
+                        <!-- FPGA to PMOD1 -->
+                        <path d="M280 166 H344 V188 H606 V216 H634 M280 174 H336 V194 H598 V242 H634"/>
+                        <!-- FT2232H to FPGA & USB -->
+                        <path d="M158 358 H126 M192 302 V258 H192 V196"/>
+                        <path d="M224 322 H242 M224 346 H242"/>
+                      </g>
+
+                      <!-- Gold-Plated Corner Mounting Holes -->
+                      <g>
+                        <circle cx="118" cy="56" r="10.5" fill="url(#gold-pad)" stroke="#7c5d14" stroke-width="0.8"/><circle cx="118" cy="56" r="5.5" fill="#171124"/>
+                        <circle cx="618" cy="56" r="10.5" fill="url(#gold-pad)" stroke="#7c5d14" stroke-width="0.8"/><circle cx="618" cy="56" r="5.5" fill="#171124"/>
+                        <circle cx="118" cy="414" r="10.5" fill="url(#gold-pad)" stroke="#7c5d14" stroke-width="0.8"/><circle cx="118" cy="414" r="5.5" fill="#171124"/>
+                        <circle cx="618" cy="414" r="10.5" fill="url(#gold-pad)" stroke="#7c5d14" stroke-width="0.8"/><circle cx="618" cy="414" r="5.5" fill="#171124"/>
+                      </g>
+
+                      <!-- Silkscreen Branding -->
+                      <text x="156" y="57" fill="rgba(255,255,255,0.88)" font-size="11.5" font-weight="700" letter-spacing="1.4" font-family="Segoe UI, sans-serif">NANDLAND GO BOARD</text>
+                      <text x="276" y="418" fill="rgba(255,255,255,0.52)" font-size="9.5" font-family="monospace">nandland.com · iCE40HX1K-VQ100</text>
+
+                      <!-- DE-15 VGA Connector (Left Edge, Upper) + R-2R Resistor DAC Ladder -->
+                      <g>
+                        <rect x="8" y="76" width="98" height="162" rx="5" fill="#191c24" stroke="#4c5364" stroke-width="1.3"/>
+                        <rect x="12" y="82" width="12" height="150" rx="2" fill="url(#metal-sheen)"/>
+                        <circle cx="18" cy="92" r="3.4" fill="#525866"/><circle cx="18" cy="222" r="3.4" fill="#525866"/>
+                        <rect x="26" y="88" width="74" height="122" rx="4" fill="url(#vga-blue)" stroke="#4e86e4" stroke-width="1.2"/>
+                        <text x="48" y="227" fill="#d8dde8" font-size="10.5" font-weight="700" letter-spacing="0.8" font-family="Segoe UI, sans-serif">VGA</text>
+                        <!-- 9-Resistor R-2R DAC Ladder Bank -->
+                        <g fill="#222631" stroke="#b9c0cf" stroke-width="0.7">
+                          <rect x="115" y="96" width="16" height="6" rx="1"/>
+                          <rect x="115" y="108" width="16" height="6" rx="1"/>
+                          <rect x="115" y="120" width="16" height="6" rx="1"/>
+                          <rect x="115" y="132" width="16" height="6" rx="1"/>
+                          <rect x="115" y="144" width="16" height="6" rx="1"/>
+                          <rect x="115" y="156" width="16" height="6" rx="1"/>
+                          <rect x="115" y="168" width="16" height="6" rx="1"/>
+                          <rect x="115" y="180" width="16" height="6" rx="1"/>
+                          <rect x="115" y="192" width="16" height="6" rx="1"/>
+                        </g>
+                      </g>
+                      <g fill="#d5dce8">
+                        <circle cx="38" cy="112" r="3.2"/><circle cx="51" cy="112" r="3.2"/><circle cx="64" cy="112" r="3.2"/><circle cx="77" cy="112" r="3.2"/><circle cx="90" cy="112" r="3.2"/>
+                        <circle cx="44" cy="134" r="3.2"/><circle cx="57" cy="134" r="3.2"/><circle cx="70" cy="134" r="3.2"/><circle cx="83" cy="134" r="3.2"/><circle cx="94" cy="134" r="3.2"/>
+                        <circle cx="38" cy="156" r="3.2"/><circle cx="51" cy="156" r="3.2"/><circle cx="64" cy="156" r="3.2"/><circle cx="77" cy="156" r="3.2"/><circle cx="90" cy="156" r="3.2"/>
+                      </g>
+                      <g class="mark" data-port="o_VGA_Red_0"><circle class="hit" cx="38" cy="112" r="7"/><circle class="ring" cx="38" cy="112" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Red_1"><circle class="hit" cx="51" cy="112" r="7"/><circle class="ring" cx="51" cy="112" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Red_2"><circle class="hit" cx="64" cy="112" r="7"/><circle class="ring" cx="64" cy="112" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Grn_0"><circle class="hit" cx="77" cy="112" r="7"/><circle class="ring" cx="77" cy="112" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Grn_1"><circle class="hit" cx="90" cy="112" r="7"/><circle class="ring" cx="90" cy="112" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Grn_2"><circle class="hit" cx="44" cy="134" r="7"/><circle class="ring" cx="44" cy="134" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Blu_0"><circle class="hit" cx="57" cy="134" r="7"/><circle class="ring" cx="57" cy="134" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Blu_1"><circle class="hit" cx="70" cy="134" r="7"/><circle class="ring" cx="70" cy="134" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_Blu_2"><circle class="hit" cx="83" cy="134" r="7"/><circle class="ring" cx="83" cy="134" r="6.5"/></g>
+                      <g class="mark" data-port="o_VGA_HSync"><circle class="hit" cx="64" cy="156" r="7.5"/><circle class="ring" cx="64" cy="156" r="7"/></g>
+                      <g class="mark" data-port="o_VGA_VSync"><circle class="hit" cx="77" cy="156" r="7.5"/><circle class="ring" cx="77" cy="156" r="7"/></g>
+
+                      <!-- Lattice iCE40HX1K VQ100 QFP Package with Fine Gull-Wing Leads -->
+                      <g>
+                        <line x1="168" y1="68" x2="268" y2="68" stroke="#c8cfdc" stroke-width="7" stroke-dasharray="2.3 2.1"/>
+                        <line x1="168" y1="200" x2="268" y2="200" stroke="#c8cfdc" stroke-width="7" stroke-dasharray="2.3 2.1"/>
+                        <line x1="152" y1="84" x2="152" y2="184" stroke="#c8cfdc" stroke-width="7" stroke-dasharray="2.3 2.1"/>
+                        <line x1="284" y1="84" x2="284" y2="184" stroke="#c8cfdc" stroke-width="7" stroke-dasharray="2.3 2.1"/>
+                        <rect x="156" y="72" width="124" height="124" rx="5" fill="url(#ic-body)" stroke="#525a6d" stroke-width="1.4"/>
+                        <rect x="163" y="79" width="110" height="110" rx="3" fill="none" stroke="rgba(255,255,255,0.06)"/>
+                        <circle cx="266" cy="86" r="3.5" fill="#596277"/>
+                        <text x="218" y="124" text-anchor="middle" fill="#d8dfed" font-size="12" font-weight="700" font-family="monospace">LATTICE</text>
+                        <text x="218" y="142" text-anchor="middle" fill="#9aa3b8" font-size="11" font-family="monospace">iCE40HX1K</text>
+                        <text x="218" y="157" text-anchor="middle" fill="#6f788e" font-size="9.5" font-family="monospace">VQ100</text>
+                      </g>
+
+                      <!-- 25 MHz Crystal Oscillator Can -->
+                      <g class="mark" data-port="i_Clk">
+                        <rect x="182" y="214" width="72" height="26" rx="4" fill="url(#metal-sheen)" stroke="#6c7384" stroke-width="1.1"/>
+                        <rect x="186" y="218" width="64" height="18" rx="2" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="0.8"/>
+                        <text x="218" y="231" text-anchor="middle" fill="#1b1f29" font-size="10" font-weight="700" font-family="monospace">25 MHz</text>
+                        <circle class="ring" cx="218" cy="227" r="22"/>
+                      </g>
+
+                      <!-- SPI Flash & Power Regulators -->
+                      <g>
+                        <line x1="122" y1="254" x2="156" y2="254" stroke="#c8cfdc" stroke-width="4" stroke-dasharray="3 4.5"/>
+                        <line x1="122" y1="286" x2="156" y2="286" stroke="#c8cfdc" stroke-width="4" stroke-dasharray="3 4.5"/>
+                        <rect x="116" y="256" width="46" height="28" rx="2.5" fill="url(#ic-body)" stroke="#4c5366" stroke-width="1"/>
+                        <circle cx="123" cy="263" r="1.8" fill="#6b748a"/>
+                        <text x="139" y="274" text-anchor="middle" fill="#9098ad" font-size="8" font-family="monospace">FLASH</text>
+                      </g>
+
+                      <!-- FT2232H USB Bridge IC & Power LED -->
+                      <g>
+                        <line x1="166" y1="299" x2="216" y2="299" stroke="#c8cfdc" stroke-width="5" stroke-dasharray="2 2"/>
+                        <line x1="166" y1="371" x2="216" y2="371" stroke="#c8cfdc" stroke-width="5" stroke-dasharray="2 2"/>
+                        <line x1="155" y1="310" x2="155" y2="360" stroke="#c8cfdc" stroke-width="5" stroke-dasharray="2 2"/>
+                        <line x1="227" y1="310" x2="227" y2="360" stroke="#c8cfdc" stroke-width="5" stroke-dasharray="2 2"/>
+                        <rect x="158" y="302" width="66" height="66" rx="3.5" fill="url(#ic-body)" stroke="#4f5669" stroke-width="1.1"/>
+                        <circle cx="167" cy="311" r="2.3" fill="#687085"/>
+                        <text x="191" y="339" text-anchor="middle" fill="#a8b0c4" font-size="9.5" font-family="monospace">FT2232H</text>
+                        <!-- Onboard green power indicator -->
+                        <circle cx="136" cy="322" r="3.5" fill="#2fb377" opacity="0.85"/>
+                        <text x="128" y="336" fill="rgba(255,255,255,0.6)" font-size="7.5" font-family="monospace">PWR</text>
+                      </g>
+
+                      <!-- Micro-USB Receptacle (Flush on Bottom-Left Edge) -->
+                      <g>
+                        <rect x="66" y="344" width="62" height="44" rx="4" fill="url(#metal-sheen)" stroke="#626a7c" stroke-width="1.3"/>
+                        <rect x="66" y="351" width="16" height="30" rx="2" fill="#3a404e"/>
+                        <rect x="86" y="352" width="32" height="28" rx="2" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>
+                        <text x="72" y="401" fill="rgba(255,255,255,0.72)" font-size="9" font-family="monospace">MICRO-USB</text>
+                      </g>
+
+                      <!-- UART Channel B RX / TX Marks beside FT2232H -->
+                      <g class="mark" data-port="i_UART_RX">
+                        <circle class="hit" cx="250" cy="322" r="11"/>
+                        <rect x="242" y="315" width="16" height="14" rx="3" fill="#211b30" stroke="#b9c0cf" stroke-width="0.9"/>
+                        <circle class="led" cx="250" cy="322" r="4"/>
+                        <circle class="ring" cx="250" cy="322" r="9.5"/>
+                        <text x="264" y="325" fill="rgba(255,255,255,0.82)" font-size="8.5" font-weight="700" font-family="monospace">UART RX</text>
+                      </g>
+                      <g class="mark" data-port="o_UART_TX">
+                        <circle class="hit" cx="250" cy="346" r="11"/>
+                        <rect x="242" y="339" width="16" height="14" rx="3" fill="#211b30" stroke="#b9c0cf" stroke-width="0.9"/>
+                        <circle class="led" cx="250" cy="346" r="4"/>
+                        <circle class="ring" cx="250" cy="346" r="9.5"/>
+                        <text x="264" y="349" fill="rgba(255,255,255,0.82)" font-size="8.5" font-weight="700" font-family="monospace">UART TX</text>
+                      </g>
+
+                      <!-- Dual Separate 7-Segment LED Displays (Top-Right) -->
+                      <g>
+                        <!-- Digit 1 housing -->
+                        <rect x="386" y="52" width="94" height="122" rx="6" fill="#171921" stroke="#4d5466" stroke-width="1.4"/>
+                        <rect x="393" y="59" width="80" height="108" rx="3.5" fill="#0e1016"/>
+                        <circle cx="465" cy="154" r="3.2" fill="#2b2e3a"/>
+                        <text x="433" y="187" text-anchor="middle" fill="rgba(255,255,255,0.72)" font-size="9" font-family="monospace">SEG 1</text>
+
+                        <!-- Digit 2 housing -->
+                        <rect x="496" y="52" width="94" height="122" rx="6" fill="#171921" stroke="#4d5466" stroke-width="1.4"/>
+                        <rect x="503" y="59" width="80" height="108" rx="3.5" fill="#0e1016"/>
+                        <circle cx="575" cy="154" r="3.2" fill="#2b2e3a"/>
+                        <text x="543" y="187" text-anchor="middle" fill="rgba(255,255,255,0.72)" font-size="9" font-family="monospace">SEG 2</text>
+                      </g>
+
+                      <g transform="translate(432 113) skewX(-6)">
+                        <g class="mark" data-port="o_Segment1_A"><polygon class="seg" points="-16,-36 16,-36 12,-29 -12,-29"/><circle class="ring" cx="0" cy="-32.5" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_B"><polygon class="seg" points="18,-33 18,-3 12,-6 12,-27"/><circle class="ring" cx="15" cy="-18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_C"><polygon class="seg" points="18,3 18,33 12,27 12,6"/><circle class="ring" cx="15" cy="18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_D"><polygon class="seg" points="-16,36 16,36 12,29 -12,29"/><circle class="ring" cx="0" cy="32.5" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_E"><polygon class="seg" points="-18,3 -18,33 -12,27 -12,6"/><circle class="ring" cx="-15" cy="18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_F"><polygon class="seg" points="-18,-33 -18,-3 -12,-6 -12,-27"/><circle class="ring" cx="-15" cy="-18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment1_G"><polygon class="seg" points="-14,0 -10,-3.5 10,-3.5 14,0 10,3.5 -10,3.5"/><circle class="ring" cx="0" cy="0" r="8"/></g>
+                      </g>
+
+                      <g transform="translate(542 113) skewX(-6)">
+                        <g class="mark" data-port="o_Segment2_A"><polygon class="seg" points="-16,-36 16,-36 12,-29 -12,-29"/><circle class="ring" cx="0" cy="-32.5" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_B"><polygon class="seg" points="18,-33 18,-3 12,-6 12,-27"/><circle class="ring" cx="15" cy="-18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_C"><polygon class="seg" points="18,3 18,33 12,27 12,6"/><circle class="ring" cx="15" cy="18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_D"><polygon class="seg" points="-16,36 16,36 12,29 -12,29"/><circle class="ring" cx="0" cy="32.5" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_E"><polygon class="seg" points="-18,3 -18,33 -12,27 -12,6"/><circle class="ring" cx="-15" cy="18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_F"><polygon class="seg" points="-18,-33 -18,-3 -12,-6 -12,-27"/><circle class="ring" cx="-15" cy="-18" r="8"/></g>
+                        <g class="mark" data-port="o_Segment2_G"><polygon class="seg" points="-14,0 -10,-3.5 10,-3.5 14,0 10,3.5 -10,3.5"/><circle class="ring" cx="0" cy="0" r="8"/></g>
+                      </g>
+
+                      <!-- 4 User LEDs (D1..D4) directly beneath 7-Segment displays & above Switches -->
+                      <g class="mark" data-port="o_LED_1">
+                        <circle class="hit" cx="404" cy="216" r="14"/>
+                        <rect x="392" y="209" width="24" height="14" rx="2.5" fill="#d8dde8" stroke="#858da0" stroke-width="0.9"/>
+                        <rect x="396" y="210" width="16" height="12" rx="1.5" fill="#231c33"/>
+                        <circle class="led" cx="404" cy="216" r="5"/>
+                        <circle class="ring" cx="404" cy="216" r="12"/>
+                        <text x="404" y="203" text-anchor="middle" fill="#f0ecff" font-size="9" font-weight="700" font-family="monospace">D1</text>
+                      </g>
+                      <g class="mark" data-port="o_LED_2">
+                        <circle class="hit" cx="460" cy="216" r="14"/>
+                        <rect x="448" y="209" width="24" height="14" rx="2.5" fill="#d8dde8" stroke="#858da0" stroke-width="0.9"/>
+                        <rect x="452" y="210" width="16" height="12" rx="1.5" fill="#231c33"/>
+                        <circle class="led" cx="460" cy="216" r="5"/>
+                        <circle class="ring" cx="460" cy="216" r="12"/>
+                        <text x="460" y="203" text-anchor="middle" fill="#f0ecff" font-size="9" font-weight="700" font-family="monospace">D2</text>
+                      </g>
+                      <g class="mark" data-port="o_LED_3">
+                        <circle class="hit" cx="516" cy="216" r="14"/>
+                        <rect x="504" y="209" width="24" height="14" rx="2.5" fill="#d8dde8" stroke="#858da0" stroke-width="0.9"/>
+                        <rect x="508" y="210" width="16" height="12" rx="1.5" fill="#231c33"/>
+                        <circle class="led" cx="516" cy="216" r="5"/>
+                        <circle class="ring" cx="516" cy="216" r="12"/>
+                        <text x="516" y="203" text-anchor="middle" fill="#f0ecff" font-size="9" font-weight="700" font-family="monospace">D3</text>
+                      </g>
+                      <g class="mark" data-port="o_LED_4">
+                        <circle class="hit" cx="572" cy="216" r="14"/>
+                        <rect x="560" y="209" width="24" height="14" rx="2.5" fill="#d8dde8" stroke="#858da0" stroke-width="0.9"/>
+                        <rect x="564" y="210" width="16" height="12" rx="1.5" fill="#231c33"/>
+                        <circle class="led" cx="572" cy="216" r="5"/>
+                        <circle class="ring" cx="572" cy="216" r="12"/>
+                        <text x="572" y="203" text-anchor="middle" fill="#f0ecff" font-size="9" font-weight="700" font-family="monospace">D4</text>
+                      </g>
+
+                      <!-- 4 Tactile Pushbuttons (Authentic Go Board 2x2: SW1/SW2 left col, SW3/SW4 right col) -->
+                      <g class="mark" data-port="i_Switch_1">
+                        <rect x="404" y="254" width="56" height="46" rx="3" fill="none"/>
+                        <rect x="406" y="261" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect x="406" y="287" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect class="key" x="410" y="255" width="44" height="44" rx="6"/>
+                        <circle cx="417" cy="262" r="2.3" fill="#4f5666"/><circle cx="447" cy="262" r="2.3" fill="#4f5666"/>
+                        <circle cx="417" cy="292" r="2.3" fill="#4f5666"/><circle cx="447" cy="292" r="2.3" fill="#4f5666"/>
+                        <circle class="cap" cx="432" cy="277" r="14"/>
+                        <circle class="ring" cx="432" cy="277" r="25"/>
+                        <text x="432" y="313" text-anchor="middle" fill="#f0ecff" font-size="9.5" font-weight="700" font-family="monospace">SW1</text>
+                      </g>
+                      <g class="mark" data-port="i_Switch_2">
+                        <rect x="404" y="330" width="56" height="46" rx="3" fill="none"/>
+                        <rect x="406" y="337" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect x="406" y="363" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect class="key" x="410" y="331" width="44" height="44" rx="6"/>
+                        <circle cx="417" cy="338" r="2.3" fill="#4f5666"/><circle cx="447" cy="338" r="2.3" fill="#4f5666"/>
+                        <circle cx="417" cy="368" r="2.3" fill="#4f5666"/><circle cx="447" cy="368" r="2.3" fill="#4f5666"/>
+                        <circle class="cap" cx="432" cy="353" r="14"/>
+                        <circle class="ring" cx="432" cy="353" r="25"/>
+                        <text x="432" y="389" text-anchor="middle" fill="#f0ecff" font-size="9.5" font-weight="700" font-family="monospace">SW2</text>
+                      </g>
+                      <g class="mark" data-port="i_Switch_3">
+                        <rect x="514" y="254" width="56" height="46" rx="3" fill="none"/>
+                        <rect x="516" y="261" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect x="516" y="287" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect class="key" x="520" y="255" width="44" height="44" rx="6"/>
+                        <circle cx="527" cy="262" r="2.3" fill="#4f5666"/><circle cx="557" cy="262" r="2.3" fill="#4f5666"/>
+                        <circle cx="527" cy="292" r="2.3" fill="#4f5666"/><circle cx="557" cy="292" r="2.3" fill="#4f5666"/>
+                        <circle class="cap" cx="542" cy="277" r="14"/>
+                        <circle class="ring" cx="542" cy="277" r="25"/>
+                        <text x="542" y="313" text-anchor="middle" fill="#f0ecff" font-size="9.5" font-weight="700" font-family="monospace">SW3</text>
+                      </g>
+                      <g class="mark" data-port="i_Switch_4">
+                        <rect x="514" y="330" width="56" height="46" rx="3" fill="none"/>
+                        <rect x="516" y="337" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect x="516" y="363" width="52" height="6" rx="1" fill="#c7cdd9"/>
+                        <rect class="key" x="520" y="331" width="44" height="44" rx="6"/>
+                        <circle cx="527" cy="338" r="2.3" fill="#4f5666"/><circle cx="557" cy="338" r="2.3" fill="#4f5666"/>
+                        <circle cx="527" cy="368" r="2.3" fill="#4f5666"/><circle cx="557" cy="368" r="2.3" fill="#4f5666"/>
+                        <circle class="cap" cx="542" cy="353" r="14"/>
+                        <circle class="ring" cx="542" cy="353" r="25"/>
+                        <text x="542" y="389" text-anchor="middle" fill="#f0ecff" font-size="9.5" font-weight="700" font-family="monospace">SW4</text>
+                      </g>
+
+                      <!-- PMOD1 2x6 Right-Angle Header (Right Edge) -->
+                      <rect x="634" y="196" width="116" height="68" rx="5" fill="#181a22" stroke="#4a5266" stroke-width="1.3"/>
+                      <g fill="url(#gold-pad)">
+                        <circle cx="650" cy="218" r="4.2"/><circle cx="668" cy="218" r="4.2"/><circle cx="686" cy="218" r="4.2"/><circle cx="704" cy="218" r="4.2"/><circle cx="722" cy="218" r="3.3"/><circle cx="738" cy="218" r="3.3"/>
+                        <circle cx="650" cy="242" r="4.2"/><circle cx="668" cy="242" r="4.2"/><circle cx="686" cy="242" r="4.2"/><circle cx="704" cy="242" r="4.2"/><circle cx="722" cy="242" r="3.3"/><circle cx="738" cy="242" r="3.3"/>
+                      </g>
+                      <g class="mark" data-port="io_PMOD_1"><circle class="hit" cx="650" cy="218" r="8"/><circle class="ring" cx="650" cy="218" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_2"><circle class="hit" cx="668" cy="218" r="8"/><circle class="ring" cx="668" cy="218" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_3"><circle class="hit" cx="686" cy="218" r="8"/><circle class="ring" cx="686" cy="218" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_4"><circle class="hit" cx="704" cy="218" r="8"/><circle class="ring" cx="704" cy="218" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_7"><circle class="hit" cx="650" cy="242" r="8"/><circle class="ring" cx="650" cy="242" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_8"><circle class="hit" cx="668" cy="242" r="8"/><circle class="ring" cx="668" cy="242" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_9"><circle class="hit" cx="686" cy="242" r="8"/><circle class="ring" cx="686" cy="242" r="7.5"/></g>
+                      <g class="mark" data-port="io_PMOD_10"><circle class="hit" cx="704" cy="242" r="8"/><circle class="ring" cx="704" cy="242" r="7.5"/></g>
+                      <text x="692" y="280" text-anchor="middle" fill="#d4d8e2" font-size="10" font-weight="600" font-family="monospace">PMOD 1</text>
+                    </svg>
+
+                    <!-- Dynamic PCB SVG for additional FPGA boards (e.g. Lattice iCEstick) -->
+                    <svg id="generic-board-svg" viewBox="0 0 760 420" role="img" aria-label="Target FPGA board view" hidden></svg>
+                  </div>
+
+                  <div class="hw-zoom-hud" id="board-zoom-hud" aria-label="Board view zoom">
+                    <button type="button" data-zoom="-" title="Zoom out">&minus;</button>
+                    <button type="button" data-zoom="reset" class="hw-zoom-pct" title="Reset view">100%</button>
+                    <button type="button" data-zoom="+" title="Zoom in">+</button>
+                  </div>
+                </div>
+
+                <p id="board-hover-info">Hover any component or pin to inspect · Pinch to zoom</p>
+              </figure>
+            </div>
+
+            <!-- Package Pinout View (VQ100 / TQ144 / etc.) -->
+            <div id="hw-pane-package" hidden>
+              <figure class="board-fig">
+                <div class="hw-viewport" id="package-viewport">
+                  <div class="hw-zoom-stage" id="package-stage">
+                    <svg id="package-svg" viewBox="0 0 560 560" role="img" aria-label="IC Package Pinout View"></svg>
+                  </div>
+                  <div class="hw-zoom-hud" id="package-zoom-hud" aria-label="Package view zoom">
+                    <button type="button" data-zoom="-" title="Zoom out">&minus;</button>
+                    <button type="button" data-zoom="reset" class="hw-zoom-pct" title="Reset view">100%</button>
+                    <button type="button" data-zoom="+" title="Zoom in">+</button>
+                  </div>
+                </div>
+                <p id="package-hover-info">QFP package pinout (pin 1 top-left, counter-clockwise) · Hover any pin · Pinch to zoom</p>
+              </figure>
+            </div>
+
+            <!-- iCE40 Die Floorplan Heatmap View -->
+            <div id="hw-pane-floorplan" hidden>
+              <figure class="board-fig floorplan-fig">
+                <div class="hw-viewport" id="floorplan-viewport">
+                  <div class="hw-zoom-stage" id="floorplan-stage">
+                    <div class="floorplan-canvas-wrap">
+                      <canvas id="floorplan-canvas"></canvas>
+                    </div>
+                  </div>
+                  <div class="hw-zoom-hud" id="floorplan-zoom-hud" aria-label="Floorplan view zoom">
+                    <button type="button" data-zoom="-" title="Zoom out">&minus;</button>
+                    <button type="button" data-zoom="reset" class="hw-zoom-pct" title="Reset view">100%</button>
+                    <button type="button" data-zoom="+" title="Zoom in">+</button>
+                  </div>
+                </div>
+                <p id="floorplan-info">Synthesize a design to view placed logic tiles, BRAM/IO blocks, and the icetime critical path · Pinch to zoom</p>
+              </figure>
+            </div>
+
+            <!-- RTL Schematic View (High-Level Logic Blocks & Registers) -->
+            <div id="hw-pane-schematic" hidden>
+              <figure class="board-fig">
+                <div class="hw-viewport" id="schematic-viewport">
+                  <div class="hw-zoom-stage" id="schematic-stage">
+                    <svg id="schematic-svg" viewBox="0 0 740 320" role="img" aria-label="Synthesized RTL schematic"></svg>
+                  </div>
+                  <div class="hw-zoom-hud" id="schematic-zoom-hud" aria-label="Schematic view zoom">
+                    <button type="button" data-zoom="-" title="Zoom out">&minus;</button>
+                    <button type="button" data-zoom="reset" class="hw-zoom-pct" title="Reset view">100%</button>
+                    <button type="button" data-zoom="+" title="Zoom in">+</button>
+                  </div>
+                </div>
+                <p id="schematic-info">Click Synthesize to visualize your HDL as logic blocks, muxes, and registers · Pinch to zoom</p>
+              </figure>
+            </div>
+
+            <div id="pinout"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="split-right" class="splitter horizontal" role="separator" aria-orientation="horizontal" title="Drag to resize console" hidden></div>
+
+      <div class="console">
+        <div class="pane-title" role="tablist">
+          <button type="button" class="tab on" role="tab" id="tab-log" aria-selected="true" aria-controls="log-panel">Build &amp; Flash Logs</button>
+          <button type="button" class="tab" role="tab" id="tab-problems" aria-selected="false" aria-controls="problems-panel">
+            Problems <span id="problems-badge" class="tab-badge" hidden>0</span>
+          </button>
+          <button type="button" class="tab" role="tab" id="tab-uart" aria-selected="false" aria-controls="uart-panel">UART</button>
+          <button type="button" class="tab" role="tab" id="tab-wave" aria-selected="false" aria-controls="wave-panel">Waveform</button>
+        </div>
+
+        <div id="log-panel" role="tabpanel">
+          <div class="pane-toolbar">
+            <input id="log-filter" type="search" placeholder="Filter logs…" spellcheck="false" autocomplete="off">
+            <label class="chk"><input id="log-keep" type="checkbox"><span>Keep history</span></label>
+            <button type="button" id="log-copy" class="btn-ico">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M11 5V3H3v9h2"/></svg>
+              <span>Copy</span>
+            </button>
+            <button type="button" id="log-clear">Clear</button>
+          </div>
+          <div id="log" class="log-view"></div>
+        </div>
+
+        <div id="problems-panel" role="tabpanel" hidden>
+          <div id="problems-list" class="problems-list">
+            <div class="problems-empty">No errors or warnings.</div>
+          </div>
+        </div>
+
+        <div id="uart-panel" role="tabpanel" hidden>
+          <div class="uart-toolbar">
+            <button type="button" id="uart-conn">Disconnect</button>
+            <button type="button" id="uart-mode">ASCII</button>
+            <label class="chk"><input id="uart-ts" type="checkbox"><span>Timestamps</span></label>
+            <label class="chk"><input id="uart-scroll" type="checkbox" checked><span>Autoscroll</span></label>
+            <button type="button" id="uart-clear">Clear</button>
+            <span id="uart-status">Channel B idle</span>
+          </div>
+          <div id="uart" class="uart-view"></div>
+          <form id="uart-form">
+            <select id="uart-eol" aria-label="Line ending">
+              <option value="lf" selected>LF (\n)</option>
+              <option value="crlf">CRLF (\r\n)</option>
+              <option value="cr">CR (\r)</option>
+              <option value="none">None</option>
+            </select>
+            <label class="chk"><input id="uart-send-hex" type="checkbox"><span>Hex</span></label>
+            <input id="uart-input" autocomplete="off" spellcheck="false" placeholder="Send to UART (e.g. hello or 55 AA in Hex)">
+            <button type="submit">Send</button>
+          </form>
+        </div>
+
+        <div id="wave-panel" role="tabpanel" hidden>
+          <div class="wave-toolbar">
+            <button type="button" id="wave-play" class="btn-ico" title="Play/pause simulation on virtual board">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3.5l8 4.5-8 4.5V3.5z"/></svg>
+              <span id="wave-play-label">Play</span>
+            </button>
+            <button type="button" id="wave-signals-btn" class="btn-ico" disabled title="Add or remove signals from the waveform">
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+              <span id="wave-signals-btn-label">Signals</span>
+            </button>
+            <button type="button" id="wave-zin" title="Zoom in">Zoom +</button>
+            <button type="button" id="wave-zout" title="Zoom out">Zoom &minus;</button>
+            <button type="button" id="wave-fit" title="Fit entire simulation">Fit</button>
+            <button type="button" id="wave-pin-b" title="Pin/clear secondary cursor B (or Shift+click waveform)">Pin B</button>
+            <label class="chk" title="Snap cursor to nearest signal transition"><input id="wave-snap" type="checkbox" checked><span>Snap</span></label>
+            <select id="wave-radix" aria-label="Bus display radix">
+              <option value="hex" selected>Hex</option>
+              <option value="bin">Bin</option>
+              <option value="dec">Dec</option>
+            </select>
+            <span id="wave-cursor-info">Run Simulate to inspect waveforms</span>
+          </div>
+          <div class="wave-body">
+            <div id="wave-signals" class="wave-signals"></div>
+            <div class="wave-canvas-col">
+              <div class="wave-canvas-wrap">
+                <canvas id="wave-canvas"></canvas>
+              </div>
+              <div class="wave-minimap-wrap">
+                <canvas id="wave-minimap"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="card-help" class="card-help" hidden role="tooltip">
+    <strong id="card-help-title"></strong>
+    <p id="card-help-text"></p>
+    <a id="card-help-link" class="card-help-link" href="https://nandland.com/fpga-101/" target="_blank" rel="noopener noreferrer">
+      <span id="card-help-link-label">Learn more on Nandland</span>
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+    </a>
+  </div>
+
+  <!-- Supported FPGA Boards picker dialog -->
+  <div id="board-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="board-modal" class="modal board-modal" role="dialog" aria-modal="true" aria-labelledby="board-modal-title">
+      <div class="modal-head">
+        <div>
+          <strong id="board-modal-title">Supported FPGA Boards</strong>
+          <div class="modal-sub">Choose your target FPGA development board. Pinouts, limits, and constraints update automatically.</div>
+        </div>
+        <button type="button" id="board-modal-close" class="icon-btn ghost" aria-label="Close">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div id="board-modal-grid" class="board-card-grid"></div>
+    </div>
+  </div>
+
+  <!-- Waveform Signal Manager dialog -->
+  <div id="wave-signals-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="wave-signals-modal" class="modal wave-signals-modal" role="dialog" aria-modal="true" aria-labelledby="wave-signals-modal-title">
+      <div class="modal-head">
+        <div>
+          <strong id="wave-signals-modal-title">Waveform Signals</strong>
+          <div class="modal-sub">Add or remove signals captured in the latest simulation.</div>
+        </div>
+        <button type="button" id="wave-signals-modal-close" class="icon-btn ghost" aria-label="Close">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="wave-sig-modal-bar">
+        <input id="wave-sig-search" type="search" placeholder="Filter signals or hierarchy…" spellcheck="false" autocomplete="off">
+        <button type="button" id="wave-sig-add-all">Add all</button>
+        <button type="button" id="wave-sig-io-only" title="Show only signals matching target board pins">Board I/O</button>
+        <button type="button" id="wave-sig-clear-all">Clear</button>
+      </div>
+      <div id="wave-sig-picker-list" class="wave-sig-picker-list"></div>
+      <div class="modal-foot">
+        <span id="wave-sig-picker-summary" class="wave-sig-picker-summary"></span>
+        <button type="button" id="wave-signals-modal-done" class="primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Themed in-app modal (replaces browser prompt/confirm dialogs) -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="studio-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <strong id="modal-title">Dialog</strong>
+        <button type="button" id="modal-close" class="icon-btn ghost" aria-label="Close">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-message"></p>
+        <div id="modal-ext-pills" class="modal-pills" hidden></div>
+        <input id="modal-input" type="text" spellcheck="false" autocomplete="off" hidden>
+        <div id="modal-error" class="modal-error" hidden></div>
+        <div id="modal-choices" class="modal-choices" hidden></div>
+      </div>
+      <div class="modal-foot" id="modal-foot">
+        <button type="button" id="modal-cancel">Cancel</button>
+        <button type="button" id="modal-confirm" class="primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/static/vendor/codemirror.min.js"></script>
+  <script src="/static/vendor/verilog.min.js"></script>
+  <script src="/static/vendor/vhdl.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

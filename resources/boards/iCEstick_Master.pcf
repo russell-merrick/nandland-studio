@@ -1,0 +1,45 @@
+# Lattice iCEstick (iCE40HX1K-TQ144) Master Pinout
+
+# Master Clock (12 MHz)
+set_io i_Clk 21
+
+# Onboard LEDs (Active High: D1-D4 red cross, D5 green center)
+set_io o_LED_1 99
+set_io o_LED_2 98
+set_io o_LED_3 97
+set_io o_LED_4 96
+set_io o_LED_5 95
+
+# UART (Connected to FT2232H Channel B)
+set_io i_UART_RX 9
+set_io o_UART_TX 8
+
+# PMOD Connector (J2)
+set_io io_PMOD_1 78
+set_io io_PMOD_2 79
+set_io io_PMOD_3 80
+set_io io_PMOD_4 81
+set_io io_PMOD_7 87
+set_io io_PMOD_8 88
+set_io io_PMOD_9 90
+set_io io_PMOD_10 91
+
+# J1 Header
+set_io io_J1_3 112
+set_io io_J1_4 113
+set_io io_J1_5 114
+set_io io_J1_6 115
+set_io io_J1_7 116
+set_io io_J1_8 117
+set_io io_J1_9 118
+set_io io_J1_10 119
+
+# J3 Header
+set_io io_J3_3 62
+set_io io_J3_4 61
+set_io io_J3_5 60
+set_io io_J3_6 56
+set_io io_J3_7 48
+set_io io_J3_8 47
+set_io io_J3_9 45
+set_io io_J3_10 44

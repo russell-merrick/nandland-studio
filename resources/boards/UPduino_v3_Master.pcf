@@ -1,0 +1,44 @@
+# tinyVision.ai UPduino v3.1 (iCE40UP5K-SG48) Master Pinout
+
+# Master Clock (12 MHz oscillator via R16 / OSC jumper)
+set_io i_Clk 20
+
+# Onboard RGB LED (Active Low open-drain drivers: Red=41, Green=40, Blue=39)
+set_io o_LED_1 41
+set_io o_LED_2 40
+set_io o_LED_3 39
+
+# Left Header GPIOs
+set_io io_GPIO_23 23
+set_io io_GPIO_25 25
+set_io io_GPIO_26 26
+set_io io_GPIO_27 27
+set_io io_GPIO_32 32
+set_io io_GPIO_35 35
+set_io io_GPIO_31 31
+set_io io_GPIO_37 37
+set_io io_GPIO_34 34
+set_io io_GPIO_43 43
+set_io io_GPIO_36 36
+set_io io_GPIO_42 42
+set_io io_GPIO_38 38
+set_io io_GPIO_28 28
+
+# Right Header GPIOs
+set_io io_GPIO_2 2
+set_io io_GPIO_3 3
+set_io io_GPIO_4 4
+set_io io_GPIO_6 6
+set_io io_GPIO_9 9
+set_io io_GPIO_10 10
+set_io io_GPIO_11 11
+set_io io_GPIO_12 12
+set_io io_GPIO_13 13
+set_io io_GPIO_18 18
+set_io io_GPIO_19 19
+set_io io_GPIO_21 21
+set_io io_GPIO_44 44
+set_io io_GPIO_45 45
+set_io io_GPIO_46 46
+set_io io_GPIO_47 47
+set_io io_GPIO_48 48

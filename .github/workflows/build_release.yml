@@ -1,0 +1,96 @@
+name: Build Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+            artifact: Nandland-Studio-Windows-x64.zip
+          - os: macos-latest
+            target: darwin-arm64
+            artifact: Nandland-Studio-macOS-AppleSilicon.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Nandland Studio
+        run: python -m pip install -e ".[dev]"
+
+      - name: Bundle Yosys, nextpnr, and GHDL
+        run: python scripts/bundle_toolchain.py --target ${{ matrix.target }}
+
+      - name: Test
+        env:
+          PYTHONUTF8: "1"
+        run: python -m pytest
+
+      - name: Package with PyInstaller
+        run: python -m PyInstaller --noconfirm nandland_studio.spec
+
+      - name: Zip Windows build
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: tar -a -cf Nandland-Studio-Windows-x64.zip -C dist NandlandStudio
+
+      - name: Sign and archive macOS build
+        if: runner.os == 'macOS'
+        run: |
+          codesign --force --deep --sign - dist/NandlandStudio.app
+          ditto -c -k --keepParent dist/NandlandStudio.app Nandland-Studio-macOS-AppleSilicon.zip
+          hdiutil create -volname "Nandland Studio" -srcfolder dist/NandlandStudio.app -ov -format UDZO Nandland-Studio-macOS-arm64.dmg
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: ${{ matrix.artifact }}
+          path: Nandland-Studio-Windows-x64.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            Nandland-Studio-macOS-AppleSilicon.zip
+            Nandland-Studio-macOS-arm64.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Nandland-Studio-Windows-x64.zip
+            Nandland-Studio-macOS-AppleSilicon.zip
+            Nandland-Studio-macOS-arm64.dmg

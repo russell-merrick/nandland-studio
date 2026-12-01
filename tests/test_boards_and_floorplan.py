@@ -1,0 +1,331 @@
+"""Tests for multi-FPGA board profiles, PLL policy per board, die floorplan, and RTL schematic parsing."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from nandland_studio.boards import DEFAULT_BOARD_ID, get_board, list_boards
+from nandland_studio.server import app
+from nandland_studio.toolchain.floorplan import parse_asc_floorplan
+from nandland_studio.toolchain.pcf_filter import PllNotSupported, guard_pll
+from nandland_studio.toolchain.schematic import parse_rtl_schematic
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_board_registry_exposes_all_supported_boards():
+    ids = [b.id for b in list_boards()]
+    assert DEFAULT_BOARD_ID == "goboard"
+    assert ids[:4] == ["goboard", "icestick", "icebreaker", "upduino3"]
+
+    gb = get_board("goboard")
+    assert gb.part_number == "iCE40HX1K-VQ100"
+    assert gb.clock_mhz == 25.0
+    assert gb.has_pll is False
+    assert gb.package_pins == 100
+    assert gb.flash_driver == "ft2232h"
+    assert gb.pcf_path().is_file()
+
+    stick = get_board("icestick")
+    assert stick.part_number == "iCE40HX1K-TQ144"
+    assert stick.clock_mhz == 12.0
+    assert stick.has_pll is True
+    assert stick.package_pins == 144
+    assert stick.flash_driver == "ft2232h"
+    assert stick.pcf_path().is_file()
+
+    breaker = get_board("icebreaker")
+    assert breaker.part_number == "iCE40UP5K-SG48"
+    assert breaker.device == "up5k"
+    assert breaker.package == "sg48"
+    assert breaker.lut4_max == 5280
+    assert breaker.clock_mhz == 12.0
+    assert breaker.has_pll is True
+    assert breaker.package_pins == 48
+    assert breaker.flash_driver == "ft2232h"
+    assert breaker.pcf_path().is_file()
+
+    upduino = get_board("upduino3")
+    assert upduino.part_number == "iCE40UP5K-SG48"
+    assert upduino.device == "up5k"
+    assert upduino.package == "sg48"
+    assert upduino.lut4_max == 5280
+    assert upduino.clock_mhz == 12.0
+    assert upduino.has_pll is True
+    assert upduino.package_pins == 48
+    assert upduino.flash_driver == "openfpgaloader"
+    assert upduino.openfpgaloader_board == "upduino3"
+    assert upduino.pcf_path().is_file()
+
+    with pytest.raises(ValueError, match="Unknown board profile"):
+        get_board("nonexistent_fpga")
+
+
+def test_pll_guard_respects_board_capability():
+    src = [("top.v", "module top(input i_Clk); SB_PLL40_CORE pll(.REFERENCECLK(i_Clk)); endmodule\n")]
+    with pytest.raises(PllNotSupported):
+        guard_pll(src, has_pll=False)
+    # Boards with PLL tiles (such as iCEstick) pass without raising.
+    guard_pll(src, has_pll=True)
+
+
+def test_parse_asc_floorplan_extracts_tiles_and_critical_path():
+    # Synthetic 16-row logic tile with 2 logic cells active (rows 0/1 and 2/3 in cols 36..53)
+    zero_row = "0" * 54
+    lc_row = "0" * 36 + "1" + "0" * 17
+    rows = [lc_row, zero_row, lc_row, zero_row] + [zero_row] * 12
+    asc = "\n".join([
+        ".io_tile 0 1",
+        "00001000",
+        ".logic_tile 1 1",
+        *rows,
+        ".ramb_tile 3 1",
+        "00000000",
+    ])
+    report = """
+Report for critical path:
+-------------------------
+        lc40_1_1_0 (LogicCell40) [clk] -> lcout: 0.640 ns
+        io_0_1_0 (IoSpan) -> out: 1.200 ns
+Resolvable net names on path:
+"""
+    fp = parse_asc_floorplan(asc, report)
+    assert fp is not None
+    assert fp["cols"] == 4
+    assert fp["rows"] == 2
+    assert fp["summary"]["logic_tiles_used"] == 1
+    assert fp["summary"]["total_lcs"] == 2
+    assert fp["critical_path"] == [[1, 1], [0, 1]]
+
+
+def test_boards_api_and_icestick_pinout(auth_headers):
+    with TestClient(app) as client:
+        resp = client.get("/api/boards")
+        assert resp.status_code == 200
+        boards = {b["id"]: b for b in resp.json()["boards"]}
+        assert "goboard" in boards
+        assert "icestick" in boards
+
+        pin_resp = client.post(
+            "/api/pinout",
+            headers=auth_headers,
+            json={
+                "board": "icestick",
+                "files": [{"name": "top.v", "content": "module top(input i_Clk, output o_LED_5); endmodule\n"}],
+            },
+        )
+        assert pin_resp.status_code == 200
+        body = pin_resp.json()
+        assert body["board"]["id"] == "icestick"
+        pins = {p["port"]: p for g in body["groups"] for p in g["pins"]}
+        assert pins["i_Clk"]["pin"] == 21
+        assert pins["i_Clk"]["used"] is True
+        assert pins["o_LED_5"]["pin"] == 95
+        assert pins["o_LED_5"]["used"] is True
+
+
+def test_icestick_real_build_and_floorplan_endpoint(auth_headers):
+    src = (ROOT / "resources" / "templates" / "blinky_verilog.v").read_text(encoding="utf-8")
+    with TestClient(app) as client:
+        resp = client.post(
+            "/api/build",
+            headers=auth_headers,
+            json={
+                "board": "icestick",
+                "top": "top",
+                "files": [{"name": "blinky_verilog.v", "content": src}],
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["ok"] is True, body.get("message")
+        assert body["board"] == "icestick"
+        assert body["bin_size"] == 32220
+        assert body["timing"]["target_mhz"] == 12.0
+        assert body["timing"]["source"] == "icetime"
+        assert body["floorplan"] is not None
+        assert body["floorplan"]["cols"] == 14
+        assert body["floorplan"]["rows"] == 18
+        assert body["floorplan"]["summary"]["total_lcs"] >= 20
+        assert len(body["floorplan"]["critical_path"]) >= 1
+
+        fp_resp = client.get("/api/floorplan")
+        assert fp_resp.status_code == 200
+        assert fp_resp.json()["floorplan"]["cols"] == 14
+
+
+def test_parse_rtl_schematic_extracts_blocks_constants_and_feedback():
+    rtl = {
+        "modules": {
+            "top": {
+                "attributes": {"top": "00000000000000000000000000000001"},
+                "ports": {
+                    "i_Clk": {"direction": "input", "bits": [2]},
+                    "o_LED_1": {"direction": "output", "bits": [3]},
+                },
+                "cells": {
+                    "$add$1": {
+                        "type": "$add",
+                        "port_directions": {"A": "input", "B": "input", "Y": "output"},
+                        "connections": {
+                            "A": [4, 5, 6, 7],
+                            "B": ["1"],
+                            "Y": [8, 9, 10, 11],
+                        },
+                    },
+                    "$dff$counter": {
+                        "type": "$dff",
+                        "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+                        "connections": {
+                            "CLK": [2],
+                            "D": [8, 9, 10, 11],
+                            "Q": [4, 5, 6, 7],
+                        },
+                    },
+                    "$dff$led": {
+                        "type": "$dff",
+                        "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+                        "connections": {
+                            "CLK": [2],
+                            "D": [7],
+                            "Q": [3],
+                        },
+                    },
+                },
+                "netnames": {
+                    "i_Clk": {"bits": [2]},
+                    "o_LED_1": {"bits": [3]},
+                    "counter": {"bits": [4, 5, 6, 7]},
+                },
+            }
+        }
+    }
+    sch = parse_rtl_schematic(json.dumps(rtl), top="top")
+    assert sch is not None
+    assert sch["module"] == "top"
+    assert sch["truncated"] is False
+    assert sch["summary"]["inputs"] == 1
+    assert sch["summary"]["outputs"] == 1
+    assert sch["summary"]["registers"] == 2
+    assert sch["summary"]["logic"] == 1
+
+    by_title = {n["title"]: n for n in sch["nodes"]}
+    assert "i_Clk" in by_title
+    assert "Adder" in by_title
+    assert "counter" in by_title
+
+    # Inline constant B = 1 on Adder
+    adder_b = [p for p in by_title["Adder"]["inputs"] if p["name"] == "B"][0]
+    assert adder_b["const"] == "1"
+
+    # Feedback loop counter -> Adder must be flagged as feedback, and clock edges flagged
+    fb_edges = [e for e in sch["edges"] if e["feedback"]]
+    assert len(fb_edges) == 1
+    assert fb_edges[0]["width"] == 4
+    clk_edges = [e for e in sch["edges"] if e["is_clock"]]
+    assert len(clk_edges) == 2
+
+    # Output port lands in the rightmost column
+    out_nodes = [n for n in sch["nodes"] if n["kind"] == "output"]
+    assert len(out_nodes) == 1
+    assert out_nodes[0]["col"] == sch["columns"] - 1
+
+
+def test_icebreaker_up5k_real_build_and_schematic_endpoint(auth_headers):
+    src = (ROOT / "resources" / "templates" / "blinky_verilog.v").read_text(encoding="utf-8")
+    with TestClient(app) as client:
+        boards_resp = client.get("/api/boards")
+        assert boards_resp.status_code == 200
+        boards_json = boards_resp.json()
+        assert "openfpgaloader_available" in boards_json
+        ids = {b["id"] for b in boards_json["boards"]}
+        assert {"goboard", "icestick", "icebreaker", "upduino3"}.issubset(ids)
+
+        resp = client.post(
+            "/api/build",
+            headers=auth_headers,
+            json={
+                "board": "icebreaker",
+                "top": "top",
+                "files": [{"name": "blinky_verilog.v", "content": src}],
+            },
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["ok"] is True, body.get("message")
+        assert body["board"] == "icebreaker"
+        assert body["bin_size"] == 104090
+        assert body["timing"]["target_mhz"] == 12.0
+        assert body["schematic"] is not None
+        assert body["schematic"]["summary"]["registers"] >= 1
+        assert body["schematic"]["summary"]["logic"] >= 1
+        assert len(body["schematic"]["edges"]) >= 3
+
+        sch_resp = client.get("/api/schematic")
+        assert sch_resp.status_code == 200
+        sch = sch_resp.json()["schematic"]
+        assert sch is not None
+        assert sch["module"] == "top"
+        assert sch["columns"] >= 3
+
+
+def test_upduino_real_build_and_openfpgaloader_dispatch(auth_headers, monkeypatch):
+    from nandland_studio import server as server_mod
+    from nandland_studio.flasher import openfpgaloader as ofl_mod
+
+    src = (ROOT / "resources" / "templates" / "blinky_verilog.v").read_text(encoding="utf-8")
+    with TestClient(app) as client:
+        build_resp = client.post(
+            "/api/build",
+            headers=auth_headers,
+            json={
+                "board": "upduino3",
+                "top": "top",
+                "files": [{"name": "blinky_verilog.v", "content": src}],
+            },
+        )
+        assert build_resp.status_code == 200, build_resp.text
+        build_body = build_resp.json()
+        assert build_body["ok"] is True, build_body.get("message")
+        assert build_body["board"] == "upduino3"
+        assert build_body["bin_size"] == 104090
+
+        # When openFPGALoader is not installed, flashing returns a calm, helpful message
+        monkeypatch.setattr(ofl_mod, "find_openfpgaloader", lambda: None)
+        missing_resp = client.post(
+            "/api/flash",
+            headers=auth_headers,
+            json={"board": "upduino3", "action": "program"},
+        )
+        assert missing_resp.status_code == 200
+        missing_body = missing_resp.json()
+        assert missing_body["ok"] is False
+        assert "openFPGALoader" in missing_body["message"]
+
+        # When openFPGALoader is available, server dispatches with board_arg="upduino3"
+        captured: dict = {}
+
+        def fake_program(bitstream_path, *, board_arg, board_name, progress=None, on_line=None):
+            captured["bitstream_path"] = bitstream_path
+            captured["board_arg"] = board_arg
+            captured["board_name"] = board_name
+            if progress:
+                progress(100, "Done")
+            return {"bytes": bitstream_path.stat().st_size, "jedec_name": "openFPGALoader (upduino3)"}
+
+        monkeypatch.setattr(server_mod, "program_with_openfpgaloader", fake_program)
+        ok_resp = client.post(
+            "/api/flash",
+            headers=auth_headers,
+            json={"board": "upduino3", "action": "program"},
+        )
+        assert ok_resp.status_code == 200
+        ok_body = ok_resp.json()
+        assert ok_body["ok"] is True
+        assert captured["board_arg"] == "upduino3"
+        assert "UPduino" in captured["board_name"]
+        assert ok_body["bytes"] == 104090

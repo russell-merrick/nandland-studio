@@ -1,0 +1,45 @@
+# 1BitSquared iCEBreaker (iCE40UP5K-SG48) Master Pinout
+
+# Master Clock (12 MHz)
+set_io i_Clk 35
+
+# Onboard LEDs (Active Low on hardware: o_LED_1 = Red, o_LED_2 = Green)
+set_io o_LED_1 11
+set_io o_LED_2 37
+
+# Onboard Button (Active Low)
+set_io i_Switch_1 10
+
+# Snap-off PMOD2 LEDs & Buttons
+set_io o_LED_3 27
+set_io o_LED_4 25
+set_io o_LED_5 21
+set_io o_LED_6 23
+set_io o_LED_7 26
+set_io i_Switch_2 20
+set_io i_Switch_3 19
+set_io i_Switch_4 18
+
+# UART (FT2232H Channel B)
+set_io i_UART_RX 6
+set_io o_UART_TX 9
+
+# PMOD 1A
+set_io io_PMOD1A_1 4
+set_io io_PMOD1A_2 2
+set_io io_PMOD1A_3 47
+set_io io_PMOD1A_4 45
+set_io io_PMOD1A_7 3
+set_io io_PMOD1A_8 48
+set_io io_PMOD1A_9 46
+set_io io_PMOD1A_10 44
+
+# PMOD 1B
+set_io io_PMOD1B_1 43
+set_io io_PMOD1B_2 38
+set_io io_PMOD1B_3 34
+set_io io_PMOD1B_4 31
+set_io io_PMOD1B_7 42
+set_io io_PMOD1B_8 36
+set_io io_PMOD1B_9 32
+set_io io_PMOD1B_10 28
