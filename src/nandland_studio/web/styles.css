@@ -1772,6 +1772,118 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   gap: 0.4375rem;
 }
 
+/* About & Help modal */
+.about-modal {
+  width: min(38rem, 100%);
+  max-height: min(86vh, 44rem);
+  display: flex;
+  flex-direction: column;
+}
+.about-body {
+  padding: 0.875rem 1rem 0.9375rem;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.about-lead {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+.about-section-title {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 0.125rem;
+}
+.about-steps {
+  margin: 0;
+  padding-left: 1.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.78125rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+.about-steps li::marker { color: var(--amber); font-weight: 700; }
+.about-steps em { font-style: normal; font-weight: 600; color: var(--amber-2); }
+.about-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+  gap: 0.5rem;
+}
+.about-link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--console);
+  text-decoration: none;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.about-link-card:hover {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 6%, var(--console));
+}
+.about-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  color: var(--amber-2);
+  font-size: 0.78125rem;
+}
+.about-link-head .ico { width: 0.75rem; height: 0.75rem; flex-shrink: 0; }
+.about-link-card span {
+  font-size: 0.71875rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.about-details {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.about-details summary {
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  user-select: none;
+  list-style: none;
+}
+.about-details summary::-webkit-details-marker { display: none; }
+.about-details summary::before { content: "▸ "; }
+.about-details[open] summary::before { content: "▾ "; }
+.about-details summary:hover { color: var(--text); }
+.about-details-body {
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.about-shortcuts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.875rem;
+  font-size: 0.71875rem;
+}
+.about-shortcuts dt { font-family: var(--mono); color: var(--text); }
+.about-shortcuts dd { margin: 0; color: var(--muted); }
+.about-tools-note {
+  margin: 0;
+  font-size: 0.71875rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 /* Waveform Signal Manager modal */
 .wave-signals-modal {
   width: min(32rem, 100%);

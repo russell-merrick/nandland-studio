@@ -2522,6 +2522,15 @@ function closeTemplateModal() {
   document.getElementById("template-modal-backdrop").hidden = true;
 }
 
+function openAboutModal() {
+  setSettingsOpen(false);
+  document.getElementById("about-modal-backdrop").hidden = false;
+}
+
+function closeAboutModal() {
+  document.getElementById("about-modal-backdrop").hidden = true;
+}
+
 function renderTemplateModalList() {
   const list = document.getElementById("tpl-modal-list");
   list.innerHTML = "";
@@ -4465,6 +4474,16 @@ document.getElementById("template-modal-backdrop").addEventListener("click", (e)
 });
 document.getElementById("tpl-lang-verilog").onclick = () => setTemplateModalLang("verilog");
 document.getElementById("tpl-lang-vhdl").onclick = () => setTemplateModalLang("vhdl");
+document.getElementById("btn-help").onclick = openAboutModal;
+document.getElementById("about-modal-close").onclick = closeAboutModal;
+document.getElementById("about-modal-done").onclick = closeAboutModal;
+document.getElementById("about-modal-backdrop").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeAboutModal();
+});
+document.getElementById("about-open-tutorials").onclick = () => {
+  closeAboutModal();
+  useTemplate();
+};
 
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -4485,6 +4504,10 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key === "Escape") {
+    if (!document.getElementById("about-modal-backdrop").hidden) {
+      closeAboutModal();
+      return;
+    }
     if (!document.getElementById("template-modal-backdrop").hidden) {
       closeTemplateModal();
       return;

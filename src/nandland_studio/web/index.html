@@ -68,6 +68,10 @@
         <span>Cancel</span>
       </button>
 
+      <button id="btn-help" type="button" class="btn-ico icon-only" aria-haspopup="dialog" aria-label="About Nandland Studio &amp; Help" title="About Nandland Studio &amp; Help">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.7c0 1.1-1.7 1.4-1.7 2.4M8 11.7v.3"/></svg>
+      </button>
+
       <div class="settings-wrap">
         <button id="btn-settings" type="button" class="btn-ico icon-only" aria-expanded="false" aria-controls="settings" aria-label="Settings" title="Settings">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"/></svg>
@@ -824,6 +828,80 @@
         </div>
       </div>
       <div id="tpl-modal-list" class="tpl-modal-list"></div>
+    </div>
+  </div>
+
+  <!-- About & Learn Deeper Help dialog -->
+  <div id="about-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="about-modal" class="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="modal-head">
+        <div>
+          <strong id="about-modal-title">Nandland Studio</strong>
+          <div class="modal-sub">Open-source FPGA studio for learning and building.</div>
+        </div>
+        <button type="button" id="about-modal-close" class="icon-btn ghost" aria-label="Close">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="about-body">
+        <p class="about-lead">Write Verilog or VHDL, simulate your logic, inspect what it builds on the chip, and flash your FPGA board from one window. Everything runs locally on open-source tools — no gigabyte vendor IDEs or license files.</p>
+
+        <div class="about-section-title">How it works</div>
+        <ol class="about-steps">
+          <li><strong>Start with code.</strong> Pick a guided project in <em>Tutorials…</em> or write your own Verilog or VHDL files.</li>
+          <li><strong>Simulate &amp; Synthesize.</strong> Click <em>Simulate</em> to check waveforms and watch the virtual board respond. Click <em>Synthesize</em> to turn your code into hardware and inspect the Board, Package, Floorplan, and Schematic views.</li>
+          <li><strong>Flash &amp; talk to it.</strong> Plug in your board, click <em>Build &amp; Flash</em>, and use the <em>UART</em> tab to send and receive serial data.</li>
+        </ol>
+
+        <div class="about-section-title">Go deeper</div>
+        <div class="about-links">
+          <a class="about-link-card" href="https://nandland.com/fpga-101/" target="_blank" rel="noopener noreferrer">
+            <div class="about-link-head">
+              <strong>Nandland FPGA 101 &amp; Tutorials</strong>
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+            </div>
+            <span>Free lessons on Verilog, VHDL, LUTs, flip-flops, and simulation.</span>
+          </a>
+          <a class="about-link-card" href="https://nandland.com/book-getting-started-with-fpga/" target="_blank" rel="noopener noreferrer">
+            <div class="about-link-head">
+              <strong>Getting Started with FPGAs (Book)</strong>
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+            </div>
+            <span>Step-by-step beginner's guide by Russell Merrick with examples in Verilog and VHDL.</span>
+          </a>
+          <a class="about-link-card" href="https://nandland.com/the-go-board/" target="_blank" rel="noopener noreferrer">
+            <div class="about-link-head">
+              <strong>The Nandland Go Board</strong>
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+            </div>
+            <span>Board specs, hands-on projects, and where to buy a Go Board.</span>
+          </a>
+          <a class="about-link-card" href="https://github.com/russell-merrick/nandland-studio" target="_blank" rel="noopener noreferrer">
+            <div class="about-link-head">
+              <strong>Nandland Studio on GitHub</strong>
+              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+            </div>
+            <span>MIT-licensed source code, releases, and how to add new FPGA boards.</span>
+          </a>
+        </div>
+
+        <details class="about-details">
+          <summary>Keyboard shortcuts &amp; open-source tools inside</summary>
+          <div class="about-details-body">
+            <dl class="about-shortcuts">
+              <dt>Ctrl+Enter</dt><dd>Synthesize design</dd>
+              <dt>Ctrl+S</dt><dd>Save active file</dd>
+              <dt>Ctrl+F / Ctrl+H</dt><dd>Find / Replace</dd>
+              <dt>Ctrl+= / - / 0</dt><dd>Zoom in, out, or reset</dd>
+            </dl>
+            <p class="about-tools-note">Powered locally by Yosys, nextpnr-ice40, Project IceStorm (icepack &amp; icetime), GHDL, Icarus Verilog, and optional openFPGALoader.</p>
+          </div>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="about-open-tutorials">Browse Tutorials</button>
+        <button type="button" id="about-modal-done" class="primary">Got it</button>
+      </div>
     </div>
   </div>
 
