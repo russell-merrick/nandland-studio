@@ -39,6 +39,7 @@ from nandland_studio.toolchain.paths import (
 from nandland_studio.toolchain.pcf_filter import (
     design_ports,
     detect_top,
+    is_testbench_name,
     language_of,
     list_modules,
     master_pins,
@@ -341,26 +342,74 @@ def _list_projects() -> list[str]:
 
 def _templates() -> list[dict]:
     folder = resource_root() / "templates"
-    items = []
+    items: list[dict] = []
+
+    catalog_path = folder / "tutorials" / "catalog.json"
+    if catalog_path.is_file():
+        try:
+            raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+        except Exception:
+            raw = []
+        for entry in raw:
+            if not isinstance(entry, dict) or not entry.get("id"):
+                continue
+            has_build = bool(entry.get("has_build", True))
+            has_sim = bool(entry.get("has_sim", False))
+            items.append({
+                "id": entry["id"],
+                "step": entry.get("step"),
+                "title": entry.get("title") or entry["id"],
+                "file": entry.get("active_file") or (entry.get("files") or [""])[0],
+                "files": list(entry.get("files") or []),
+                "language": entry.get("language") or "verilog",
+                "category": "tutorial",
+                "kind": "design" if has_build else "testbench",
+                "has_build": has_build,
+                "has_sim": has_sim,
+                "sim_stop_ns": int(entry.get("sim_stop_ns") or 2000),
+                "summary": entry.get("summary") or "",
+                "lesson_url": entry.get("lesson_url") or "",
+            })
+
     for path in sorted(folder.glob("*")):
-        if path.suffix.lower() not in {".v", ".sv", ".vhd", ".vhdl"}:
+        if not path.is_file() or path.suffix.lower() not in {".v", ".sv", ".vhd", ".vhdl"}:
             continue
         language = "vhdl" if path.suffix.lower() in {".vhd", ".vhdl"} else "verilog"
-        kind = "testbench" if path.stem.lower().endswith("_tb") else "design"
+        is_tb = path.stem.lower().endswith("_tb")
         items.append({
             "id": path.stem,
+            "step": None,
             "title": _TEMPLATE_TITLES.get(path.name, path.stem),
             "file": path.name,
+            "files": [path.name],
             "language": language,
-            "kind": kind,
+            "category": "starter",
+            "kind": "testbench" if is_tb else "design",
+            "has_build": not is_tb,
+            "has_sim": is_tb,
+            "sim_stop_ns": 2000,
+            "summary": "",
+            "lesson_url": "",
         })
     return items
 
 
-def _template_file(template_id: str) -> Path:
+def _load_template_pack(template_id: str) -> tuple[dict, list[tuple[str, str]]]:
     for item in _templates():
         if item["id"] == template_id or item["file"] == template_id:
-            return resource_root() / "templates" / item["file"]
+            if item.get("category") == "tutorial":
+                pack_dir = resource_root() / "templates" / "tutorials" / item["id"]
+                loaded = [
+                    (fname, (pack_dir / fname).read_text(encoding="utf-8"))
+                    for fname in item["files"]
+                    if (pack_dir / fname).is_file()
+                ]
+                if loaded:
+                    return item, loaded
+            else:
+                path = resource_root() / "templates" / item["file"]
+                if path.is_file():
+                    return item, [(path.name, path.read_text(encoding="utf-8"))]
     raise HTTPException(status_code=404, detail="Unknown template")
 
 
@@ -512,23 +561,24 @@ def pinout_for_design(body: PinoutRequest) -> dict:
     meta = _load_meta(body.project)
     profile = _resolve_board(body.board or meta["board"])
     pullups = set(body.pullups if body.pullups is not None else meta["pullups"])
+    design_files = [item for item in files if not is_testbench_name(item[0])] or files
     modules = list_modules(files)
     detected_top: str | None = None
     langs = set()
-    for name, _content in files:
+    for name, _content in design_files:
         try:
             langs.add(language_of(name))
         except ValueError:
             pass
-    if len(langs) == 1 and files:
+    if len(langs) == 1 and design_files:
         try:
-            detected_top = detect_top(files, next(iter(langs)))
+            detected_top = detect_top(design_files, next(iter(langs)), prefer_testbench=False)
         except ValueError:
             detected_top = None
     chosen_top = body.top or detected_top
     master_text = profile.pcf_path().read_text(encoding="utf-8")
-    unmapped = unmapped_ports(files, master_text, top=chosen_top) if files else []
-    groups = _mark_used(_pinout_groups(profile, pullups), files, top=chosen_top)
+    unmapped = unmapped_ports(design_files, master_text, top=chosen_top) if design_files else []
+    groups = _mark_used(_pinout_groups(profile, pullups), design_files, top=chosen_top)
     return {
         "board": profile.to_dict(),
         "groups": groups,
@@ -564,8 +614,7 @@ def project_files(body: ProjectRequest) -> dict:
         return {"templates": _templates()}
 
     if body.action == "template":
-        path = _template_file(body.template or "")
-        content = path.read_text(encoding="utf-8")
+        item, loaded = _load_template_pack(body.template or "")
         root = project_dir(proj)
         if body.replace:
             for existing in list(root.iterdir()):
@@ -573,10 +622,23 @@ def project_files(body: ProjectRequest) -> dict:
                     existing.unlink()
             existing_meta = _load_meta(proj)
             _save_meta(proj, {"top": None, "pullups": [], "board": existing_meta["board"]})
-        dest = _safe_name(path.name, proj)
-        dest.write_text(content, encoding="utf-8", newline="\n")
-        language = "vhdl" if path.suffix.lower() in {".vhd", ".vhdl"} else "verilog"
-        return {"name": path.name, "content": content, "language": language, "project": proj}
+        written: list[dict[str, str]] = []
+        for fname, content in loaded:
+            dest = _safe_name(fname, proj)
+            dest.write_text(content, encoding="utf-8", newline="\n")
+            written.append({"name": dest.name, "content": content})
+        active_name = item["file"]
+        active_entry = next((w for w in written if w["name"] == active_name), written[0])
+        return {
+            "name": active_entry["name"],
+            "content": active_entry["content"],
+            "files": written,
+            "language": item["language"],
+            "has_build": item["has_build"],
+            "has_sim": item["has_sim"],
+            "sim_stop_ns": item["sim_stop_ns"],
+            "project": proj,
+        }
 
     if body.action == "list":
         root = project_dir(proj)

@@ -29,13 +29,6 @@
 </head>
 <body>
   <header>
-    <div class="brand" id="brand-trigger" title="Nandland Studio — choose target FPGA board">
-      <span id="brand-mark" class="mark" aria-hidden="true">NL</span>
-      <div class="brand-text">
-        <strong id="brand-title">Nandland Studio</strong>
-      </div>
-    </div>
-
     <button id="btn-board-picker" type="button" class="board-picker-btn" aria-haspopup="dialog" title="Browse and switch supported FPGA boards">
       <svg class="ico ico-muted" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/><path d="M6 1.5v2.5M10 1.5v2.5M6 12v2.5M10 12v2.5M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5"/></svg>
       <span id="board-picker-name">Go Board</span>
@@ -120,6 +113,8 @@
               <option value="5000">5 us</option>
               <option value="10000">10 us</option>
               <option value="50000">50 us</option>
+              <option value="250000">250 us</option>
+              <option value="500000">500 us</option>
             </select>
           </label>
           <div class="settings-actions">
@@ -200,7 +195,7 @@
 
         <button id="btn-template" type="button" class="btn-ico full-w">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3V3zM6 6h4M6 9h4"/></svg>
-          <span>Templates…</span>
+          <span>Tutorials…</span>
         </button>
       </aside>
 
@@ -807,6 +802,28 @@
         </button>
       </div>
       <div id="board-modal-grid" class="board-card-grid"></div>
+    </div>
+  </div>
+
+  <!-- Nandland Tutorials & Starter Projects dialog -->
+  <div id="template-modal-backdrop" class="modal-backdrop" hidden>
+    <div id="template-modal" class="modal tpl-modal" role="dialog" aria-modal="true" aria-labelledby="template-modal-title">
+      <div class="modal-head">
+        <div>
+          <strong id="template-modal-title">Nandland Tutorials</strong>
+          <div class="modal-sub">Step-by-step Go Board projects and simulations in Verilog or VHDL.</div>
+        </div>
+        <div class="tpl-head-right">
+          <div class="tpl-lang-tabs" role="tablist" aria-label="Tutorial HDL language">
+            <button type="button" id="tpl-lang-verilog" class="tpl-lang-btn on" role="tab" aria-selected="true">Verilog</button>
+            <button type="button" id="tpl-lang-vhdl" class="tpl-lang-btn" role="tab" aria-selected="false">VHDL</button>
+          </div>
+          <button type="button" id="template-modal-close" class="icon-btn ghost" aria-label="Close">
+            <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="tpl-modal-list" class="tpl-modal-list"></div>
     </div>
   </div>
 

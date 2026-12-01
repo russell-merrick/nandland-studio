@@ -135,3 +135,59 @@ def test_uart_rate_can_change_and_rejects_unknown_rates():
     else:
         raise AssertionError("unknown rate was accepted")
     assert bridge.baud == 9600
+
+
+def test_nandland_tutorial_packs_load_build_and_simulate(auth_headers):
+    with TestClient(app) as client:
+        tpl_resp = client.post("/api/project/files", headers=auth_headers, json={"action": "templates"})
+        assert tpl_resp.status_code == 200
+        templates = tpl_resp.json()["templates"]
+        tutorials = [t for t in templates if t.get("category") == "tutorial"]
+        assert len(tutorials) == 24
+        assert sum(1 for t in tutorials if t["language"] == "verilog") == 12
+        assert sum(1 for t in tutorials if t["language"] == "vhdl") == 12
+
+        # Load multi-file VHDL Debounce tutorial (design + testbench together)
+        load_resp = client.post(
+            "/api/project/files",
+            headers=auth_headers,
+            json={"action": "template", "template": "tut_04_debounce_vhd", "replace": True},
+        )
+        assert load_resp.status_code == 200
+        loaded = load_resp.json()
+        assert loaded["name"] == "Debounce_Project_Top.vhd"
+        assert len(loaded["files"]) == 4
+
+        # Pinout ignores *_TB.vhd and maps the real design cleanly
+        pin_resp = client.post(
+            "/api/pinout",
+            headers=auth_headers,
+            json={"files": loaded["files"], "board": "goboard"},
+        )
+        assert pin_resp.status_code == 200
+        pin_body = pin_resp.json()
+        assert pin_body["detected_top"] == "Debounce_Project_Top"
+        assert pin_body["unmapped"] == []
+
+        # Synthesize builds Debounce_Project_Top (ignoring the testbench automatically)
+        build_resp = client.post(
+            "/api/build",
+            headers=auth_headers,
+            json={"files": loaded["files"], "board": "goboard"},
+        )
+        assert build_resp.status_code == 200
+        build_body = build_resp.json()
+        assert build_body["ok"] is True, build_body.get("message")
+        assert build_body["top"] == "Debounce_Project_Top"
+
+        # Simulate auto-selects Debounce_Filter_TB and captures signals
+        sim_resp = client.post(
+            "/api/simulate",
+            headers=auth_headers,
+            json={"files": loaded["files"], "stop_time_ns": 500},
+        )
+        assert sim_resp.status_code == 200
+        sim_body = sim_resp.json()
+        assert sim_body["ok"] is True, sim_body.get("message")
+        assert sim_body["top"] == "Debounce_Filter_TB"
+        assert len(sim_body["vcd"]["signals"]) >= 4

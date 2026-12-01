@@ -1,0 +1,436 @@
+[
+  {
+    "id": "tut_01_switches_v",
+    "step": 1,
+    "title": "1. Switches to LEDs",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Wire the four pushbuttons straight to the four LEDs. Great first build.",
+    "lesson_url": "https://nandland.com/project-1-your-first-go-board-project/",
+    "active_file": "Switches_To_LEDs.v",
+    "files": [
+      "Switches_To_LEDs.v"
+    ]
+  },
+  {
+    "id": "tut_01_switches_vhd",
+    "step": 1,
+    "title": "1. Switches to LEDs",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Wire the four pushbuttons straight to the four LEDs. Great first build.",
+    "lesson_url": "https://nandland.com/project-1-your-first-go-board-project/",
+    "active_file": "Switches_To_LEDs.vhd",
+    "files": [
+      "Switches_To_LEDs.vhd"
+    ]
+  },
+  {
+    "id": "tut_02_and_gate_v",
+    "step": 2,
+    "title": "2. AND Gate (LUT) + Simulation",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Build a 2-input AND gate in a Look-Up Table and test all four input pairs in simulation.",
+    "lesson_url": "https://nandland.com/project-2-the-look-up-table/",
+    "active_file": "And_Gate_Project.v",
+    "files": [
+      "And_Gate_Project.v",
+      "And_Gate_TB.v"
+    ]
+  },
+  {
+    "id": "tut_02_and_gate_vhd",
+    "step": 2,
+    "title": "2. AND Gate (LUT) + Simulation",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Build a 2-input AND gate in a Look-Up Table and test all four input pairs in simulation.",
+    "lesson_url": "https://nandland.com/project-2-the-look-up-table/",
+    "active_file": "And_Gate_Project.vhd",
+    "files": [
+      "And_Gate_Project.vhd",
+      "And_Gate_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_03_led_toggle_v",
+    "step": 3,
+    "title": "3. Flip-Flop LED Toggle",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Use a clock and flip-flops to detect a button release and toggle LED 1.",
+    "lesson_url": "https://nandland.com/project-3-the-flip-flop/",
+    "active_file": "LED_Toggle_Project.v",
+    "files": [
+      "LED_Toggle_Project.v"
+    ]
+  },
+  {
+    "id": "tut_03_led_toggle_vhd",
+    "step": 3,
+    "title": "3. Flip-Flop LED Toggle",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Use a clock and flip-flops to detect a button release and toggle LED 1.",
+    "lesson_url": "https://nandland.com/project-3-the-flip-flop/",
+    "active_file": "LED_Toggle_Project.vhd",
+    "files": [
+      "LED_Toggle_Project.vhd"
+    ]
+  },
+  {
+    "id": "tut_04_debounce_v",
+    "step": 4,
+    "title": "4. Debounce a Switch + Simulation",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Filter out mechanical switch bounce with a 10 ms counter, plus a glitch testbench.",
+    "lesson_url": "https://nandland.com/project-4-debounce-a-switch/",
+    "active_file": "Debounce_Project_Top.v",
+    "files": [
+      "Debounce_Project_Top.v",
+      "Debounce_Filter.v",
+      "LED_Toggle_Project.v",
+      "Debounce_Filter_TB.v"
+    ]
+  },
+  {
+    "id": "tut_04_debounce_vhd",
+    "step": 4,
+    "title": "4. Debounce a Switch + Simulation",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Filter out mechanical switch bounce with a 10 ms counter, plus a glitch testbench.",
+    "lesson_url": "https://nandland.com/project-4-debounce-a-switch/",
+    "active_file": "Debounce_Project_Top.vhd",
+    "files": [
+      "Debounce_Project_Top.vhd",
+      "Debounce_Filter.vhd",
+      "LED_Toggle_Project.vhd",
+      "Debounce_Filter_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_05_sevenseg_v",
+    "step": 5,
+    "title": "5. 7-Segment Display Counter",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Press Switch 1 to count 0 through 9 on the Go Board 7-segment display.",
+    "lesson_url": "https://nandland.com/project-5-seven-segment-display/",
+    "active_file": "Project_7_Segment_Top.v",
+    "files": [
+      "Project_7_Segment_Top.v",
+      "Binary_To_7Segment.v",
+      "Debounce_Filter.v"
+    ]
+  },
+  {
+    "id": "tut_05_sevenseg_vhd",
+    "step": 5,
+    "title": "5. 7-Segment Display Counter",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": false,
+    "sim_stop_ns": 2000,
+    "summary": "Press Switch 1 to count 0 through 9 on the Go Board 7-segment display.",
+    "lesson_url": "https://nandland.com/project-5-seven-segment-display/",
+    "active_file": "Project_7_Segment_Top.vhd",
+    "files": [
+      "Project_7_Segment_Top.vhd",
+      "Binary_To_7Segment.vhd",
+      "Debounce_Filter.vhd"
+    ]
+  },
+  {
+    "id": "tut_06_demux_count_v",
+    "step": 6,
+    "title": "6. Counter & 1-to-4 Demux + Sim",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Steer a blinking counter to any of the four LEDs using Switches 1 and 2, with a Demux testbench.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "Demux_Count_Project_Top.v",
+    "files": [
+      "Demux_Count_Project_Top.v",
+      "Count_And_Toggle.v",
+      "Demux_1_To_4.v",
+      "Demux_1_To_4_TB.v"
+    ]
+  },
+  {
+    "id": "tut_06_demux_count_vhd",
+    "step": 6,
+    "title": "6. Counter & 1-to-4 Demux + Sim",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Steer a blinking counter to any of the four LEDs using Switches 1 and 2, with a Demux testbench.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "Demux_Count_Project_Top.vhd",
+    "files": [
+      "Demux_Count_Project_Top.vhd",
+      "Count_And_Toggle.vhd",
+      "Demux_1_To_4.vhd",
+      "Demux_1_To_4_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_07_lfsr_v",
+    "step": 7,
+    "title": "7. LFSR Random Generator (Sim)",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 1500,
+    "summary": "Linear Feedback Shift Register (LFSR) for pseudo-random numbers in hardware, ready to simulate.",
+    "lesson_url": "https://nandland.com/lfsr-linear-feedback-shift-register/",
+    "active_file": "LFSR_TB.v",
+    "files": [
+      "LFSR.v",
+      "LFSR_TB.v"
+    ]
+  },
+  {
+    "id": "tut_07_lfsr_vhd",
+    "step": 7,
+    "title": "7. LFSR Random Generator (Sim)",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 1500,
+    "summary": "Linear Feedback Shift Register (LFSR) for pseudo-random numbers in hardware, ready to simulate.",
+    "lesson_url": "https://nandland.com/lfsr-linear-feedback-shift-register/",
+    "active_file": "LFSR_TB.vhd",
+    "files": [
+      "LFSR.vhd",
+      "LFSR_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_08_memory_game_v",
+    "step": 8,
+    "title": "8. Memory Game (State Machine) + Sim",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 2000,
+    "summary": "Playable Simon-Says game on the Go Board using an FSM, LFSR, debouncers, and 7-segment scoreboard.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "State_Machine_Game.v",
+    "files": [
+      "State_Machine_Project_Top.v",
+      "State_Machine_Game.v",
+      "Binary_To_7Segment.v",
+      "Debounce_Filter.v",
+      "Count_And_Toggle.v",
+      "LFSR_22.v",
+      "State_Machine_Game_TB.v"
+    ]
+  },
+  {
+    "id": "tut_08_memory_game_vhd",
+    "step": 8,
+    "title": "8. Memory Game (State Machine) + Sim",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": true,
+    "has_sim": true,
+    "sim_stop_ns": 2000,
+    "summary": "Playable Simon-Says game on the Go Board using an FSM, LFSR, debouncers, and 7-segment scoreboard.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "State_Machine_Game.vhd",
+    "files": [
+      "State_Machine_Project_Top.vhd",
+      "State_Machine_Game.vhd",
+      "Binary_To_7Segment.vhd",
+      "Debounce_Filter.vhd",
+      "Count_And_Toggle.vhd",
+      "LFSR_22.vhd",
+      "State_Machine_Game_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_09_uart_v",
+    "step": 9,
+    "title": "9. UART Serial TX & RX (Sim)",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 250000,
+    "summary": "Simulate a 115200-baud UART transmitter wired to a UART receiver sending 0x3F.",
+    "lesson_url": "https://nandland.com/uart-serial-port-module/",
+    "active_file": "UART_TB.v",
+    "files": [
+      "UART_RX.v",
+      "UART_TX.v",
+      "UART_TB.v"
+    ]
+  },
+  {
+    "id": "tut_09_uart_vhd",
+    "step": 9,
+    "title": "9. UART Serial TX & RX (Sim)",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 250000,
+    "summary": "Simulate a 115200-baud UART transmitter and receiver exchanging serial bytes.",
+    "lesson_url": "https://nandland.com/uart-serial-port-module/",
+    "active_file": "UART_TB.vhd",
+    "files": [
+      "UART_RX.vhd",
+      "UART_TX.vhd",
+      "UART_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_10_vga_v",
+    "step": 10,
+    "title": "10. VGA Sync & Color Bars (Sim)",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 6000,
+    "summary": "Simulate VGA horizontal/vertical sync pulses driving a color-bar test pattern generator.",
+    "lesson_url": "https://nandland.com/project-9-vga-introduction/",
+    "active_file": "VGA_Sync_Pulses_TB.v",
+    "files": [
+      "VGA_Sync_Pulses.v",
+      "Sync_To_Count.v",
+      "Test_Pattern_Gen.v",
+      "VGA_Sync_Porch.v",
+      "VGA_Sync_Pulses_TB.v"
+    ]
+  },
+  {
+    "id": "tut_10_vga_vhd",
+    "step": 10,
+    "title": "10. VGA Sync & Color Bars (Sim)",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 6000,
+    "summary": "Simulate VGA horizontal/vertical sync pulses driving a color-bar test pattern generator.",
+    "lesson_url": "https://nandland.com/project-9-vga-introduction/",
+    "active_file": "VGA_TB.vhd",
+    "files": [
+      "VGA_Sync_Pulses.vhd",
+      "Sync_To_Count.vhd",
+      "Test_Pattern_Gen.vhd",
+      "VGA_Sync_Porch.vhd",
+      "VGA_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_11_fifo_v",
+    "step": 11,
+    "title": "11. FIFO & Dual-Port RAM (Sim)",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 5000,
+    "summary": "Simulate a Dual-Port RAM FIFO checking full, empty, almost-full, and almost-empty flags.",
+    "lesson_url": "https://nandland.com/lesson-15-what-is-a-block-ram-bram/",
+    "active_file": "FIFO_TB.v",
+    "files": [
+      "RAM_2Port.v",
+      "FIFO.v",
+      "FIFO_TB.v"
+    ]
+  },
+  {
+    "id": "tut_11_fifo_vhd",
+    "step": 11,
+    "title": "11. FIFO & Dual-Port RAM (Sim)",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 5000,
+    "summary": "Simulate a Dual-Port RAM FIFO checking full, empty, almost-full, and almost-empty flags.",
+    "lesson_url": "https://nandland.com/lesson-15-what-is-a-block-ram-bram/",
+    "active_file": "FIFO_TB.vhd",
+    "files": [
+      "RAM_2Port.vhd",
+      "FIFO.vhd",
+      "FIFO_TB.vhd"
+    ]
+  },
+  {
+    "id": "tut_12_turnstile_v",
+    "step": 12,
+    "title": "12. Turnstile State Machine (Sim)",
+    "language": "verilog",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Classic 2-state finite state machine (locked/unlocked) with a self-checking testbench.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "Turnstile_Example.v",
+    "files": [
+      "Turnstile_Example.v",
+      "Turnstile_Example_TB.sv"
+    ]
+  },
+  {
+    "id": "tut_12_turnstile_vhd",
+    "step": 12,
+    "title": "12. Turnstile State Machine (Sim)",
+    "language": "vhdl",
+    "category": "tutorial",
+    "has_build": false,
+    "has_sim": true,
+    "sim_stop_ns": 500,
+    "summary": "Classic 2-state finite state machine (locked/unlocked) with a self-checking testbench.",
+    "lesson_url": "https://nandland.com/the-go-board/",
+    "active_file": "Turnstile_Example.vhd",
+    "files": [
+      "Turnstile_Example.vhd",
+      "Turnstile_Example_TB.vhd"
+    ]
+  }
+]

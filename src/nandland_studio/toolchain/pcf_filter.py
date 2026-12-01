@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 PLL_RE = re.compile(r"\bSB_PLL40(?:_\w+)?\b")
 PLL_MESSAGE = (
@@ -249,7 +250,13 @@ def _instantiated_names(sources: list[tuple[str, str]], candidates: list[str], l
     return children
 
 
-def detect_top(sources: list[tuple[str, str]], language: str) -> str:
+def is_testbench_name(name: str) -> bool:
+    """Return True if a filename or module/entity name looks like a simulation testbench."""
+    stem = Path(name).stem.strip().lower()
+    return stem == "tb" or stem.endswith("_tb") or stem.startswith("tb_")
+
+
+def detect_top(sources: list[tuple[str, str]], language: str, *, prefer_testbench: bool = False) -> str:
     unique = list_modules(sources, language)
     if len(unique) == 1:
         return unique[0]
@@ -262,6 +269,19 @@ def detect_top(sources: list[tuple[str, str]], language: str) -> str:
         name for name in unique
         if (name.lower() if language == "vhdl" else name) not in children
     ]
+    if prefer_testbench:
+        tb_roots = [name for name in roots if is_testbench_name(name)]
+        if len(tb_roots) == 1:
+            return tb_roots[0]
+        if tb_roots:
+            roots = tb_roots
+    else:
+        design_roots = [name for name in roots if not is_testbench_name(name)]
+        if len(design_roots) == 1:
+            return design_roots[0]
+        if design_roots:
+            roots = design_roots
+
     if len(roots) == 1:
         return roots[0]
     for name in roots:

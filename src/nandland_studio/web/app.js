@@ -565,6 +565,8 @@ const BOARD_INFO_FALLBACK = {
       "512-color VGA port and a 12-pin PMOD header",
       "25 MHz clock, Micro-USB flasher, and built-in UART",
     ],
+    purchase_url: "https://nandland.com/the-go-board/",
+    purchase_label: "Buy Go Board on Nandland",
   },
   icestick: {
     description: "Lattice's plug-in USB evaluation board. Includes a hardware PLL and breaks out 16 extra I/O pins.",
@@ -585,6 +587,8 @@ function openBoardModal() {
     const fb = BOARD_INFO_FALLBACK[board.id] || {};
     const desc = board.description || fb.description || "";
     const featureList = (board.features && board.features.length) ? board.features : (fb.features || []);
+    const buyUrl = board.purchase_url || fb.purchase_url || "";
+    const buyLabel = board.purchase_label || fb.purchase_label || "Buy board";
     const specRows = (board.specs || [])
       .filter((row) => row.label !== "Board")
       .map((row) => `<dt>${escapeHtml(row.label)}</dt><dd>${escapeHtml(row.value)}</dd>`)
@@ -597,6 +601,12 @@ function openBoardModal() {
       .map((f) => `<li>${escapeHtml(f)}</li>`)
       .join("");
     const badgeHtml = board.badge ? `<span class="board-role-pill">${escapeHtml(board.badge)}</span>` : "";
+    const buyHtml = buyUrl
+      ? `<a class="board-buy-link" href="${escapeHtml(buyUrl)}" target="_blank" rel="noopener noreferrer">
+           <span>${escapeHtml(buyLabel)}</span>
+           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+         </a>`
+      : "";
     cardEl.innerHTML = `
       <div class="board-card-thumb">${renderBoardThumbnailSvg(board)}</div>
       <div class="board-card-body">
@@ -611,6 +621,7 @@ function openBoardModal() {
         </div>
         ${desc ? `<p class="board-card-desc">${escapeHtml(desc)}</p>` : ""}
         ${features ? `<ul class="board-card-features">${features}</ul>` : ""}
+        ${buyHtml}
         ${specRows ? `<details class="board-specs-toggle"><summary>Hardware specs</summary><dl class="board-card-specs">${specRows}</dl></details>` : ""}
       </div>
     `;
@@ -618,9 +629,13 @@ function openBoardModal() {
     if (details) {
       details.addEventListener("click", (e) => e.stopPropagation());
     }
+    const buyLink = cardEl.querySelector(".board-buy-link");
+    if (buyLink) {
+      buyLink.addEventListener("click", (e) => e.stopPropagation());
+    }
     cardEl.onclick = () => selectBoard(board.id);
     cardEl.onkeydown = (e) => {
-      if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".board-specs-toggle")) {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".board-specs-toggle, .board-buy-link")) {
         e.preventDefault();
         selectBoard(board.id);
       }
@@ -651,9 +666,7 @@ function applyBoardProfile(profile) {
   activeBoard = profile;
   renderBoardSelector();
 
-  document.getElementById("brand-mark").textContent = "NL";
-  document.getElementById("brand-title").textContent = "Nandland Studio";
-  document.title = `Nandland Studio · ${profile.short_name}`;
+  document.title = "Nandland Studio";
   document.getElementById("hw-tab-package").textContent = `Package (${(profile.package || "QFP").toUpperCase()})`;
 
   const isGoBoard = profile.board_svg === "goboard";
@@ -2491,38 +2504,118 @@ async function deleteProject() {
   showToast("Project deleted");
 }
 
-async function useTemplate() {
-  if (!availableTemplates.length) return;
-  const pickedId = await openChoiceModal({
-    title: "Starter Templates",
-    message: "Pick a starter FPGA design or simulation testbench.",
-    choices: availableTemplates.map((t) => ({
-      id: t.id,
-      label: t.title,
-      desc: `${t.language === "vhdl" ? "VHDL-2008" : "Verilog"} · ${t.kind === "testbench" ? "Simulation testbench" : "Synthesizable design"} (${t.file})`,
-    })),
-  });
-  if (!pickedId) return;
-  const chosen = availableTemplates.find((t) => t.id === pickedId);
-  const id = pickedId;
+let templateModalLang = "verilog";
+
+function setTemplateModalLang(lang) {
+  templateModalLang = lang === "vhdl" ? "vhdl" : "verilog";
+  const vBtn = document.getElementById("tpl-lang-verilog");
+  const hBtn = document.getElementById("tpl-lang-vhdl");
+  const isV = templateModalLang === "verilog";
+  vBtn.classList.toggle("on", isV);
+  vBtn.setAttribute("aria-selected", isV ? "true" : "false");
+  hBtn.classList.toggle("on", !isV);
+  hBtn.setAttribute("aria-selected", !isV ? "true" : "false");
+  renderTemplateModalList();
+}
+
+function closeTemplateModal() {
+  document.getElementById("template-modal-backdrop").hidden = true;
+}
+
+function renderTemplateModalList() {
+  const list = document.getElementById("tpl-modal-list");
+  list.innerHTML = "";
+
+  const forLang = availableTemplates.filter((t) => t.language === templateModalLang);
+  const tutorials = forLang.filter((t) => t.category === "tutorial");
+  const starters = forLang.filter((t) => t.category !== "tutorial");
+
+  const makeCard = (t) => {
+    const card = document.createElement("div");
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+    card.className = "tpl-card";
+    const fileCount = (t.files && t.files.length) || 1;
+    const pillClass = t.has_build && t.has_sim ? "both" : t.has_sim ? "sim" : "";
+    const pillText = t.has_build && t.has_sim ? "Build + Sim" : t.has_sim ? "Sim" : "Build";
+    const lessonHtml = t.lesson_url
+      ? `<a class="tpl-lesson-link" href="${escapeHtml(t.lesson_url)}" target="_blank" rel="noopener noreferrer">
+           <span>Read lesson on Nandland</span>
+           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3L6 10M11 9.5v3.5H3V5h3.5"/></svg>
+         </a>`
+      : "";
+    const desc = t.summary || `${t.kind === "testbench" ? "Simulation testbench" : "Synthesizable starter"} (${t.file})`;
+    card.innerHTML = `
+      <div class="tpl-card-head">
+        <strong>${escapeHtml(t.title)}</strong>
+        <span class="tpl-pill ${pillClass}">${pillText}</span>
+        <span class="tpl-meta">${fileCount} ${fileCount === 1 ? "file" : "files"}</span>
+      </div>
+      <p class="tpl-card-desc">${escapeHtml(desc)}</p>
+      ${lessonHtml}
+    `;
+    const link = card.querySelector(".tpl-lesson-link");
+    if (link) link.addEventListener("click", (e) => e.stopPropagation());
+    card.onclick = () => {
+      closeTemplateModal();
+      loadTemplateById(t.id);
+    };
+    card.onkeydown = (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".tpl-lesson-link")) {
+        e.preventDefault();
+        closeTemplateModal();
+        loadTemplateById(t.id);
+      }
+    };
+    return card;
+  };
+
+  for (const t of tutorials) list.appendChild(makeCard(t));
+
+  if (starters.length) {
+    const details = document.createElement("details");
+    details.className = "tpl-starters-toggle";
+    if (!tutorials.length) details.open = true;
+    const summary = document.createElement("summary");
+    summary.textContent = "Quick starter files";
+    details.appendChild(summary);
+    const wrap = document.createElement("div");
+    wrap.className = "tpl-starters-grid";
+    for (const t of starters) wrap.appendChild(makeCard(t));
+    details.appendChild(wrap);
+    list.appendChild(details);
+  }
+}
+
+function useTemplate() {
+  if (busy || !availableTemplates.length) return;
+  const preferred = active ? modeFor(active) : templateModalLang;
+  setTemplateModalLang(preferred);
+  document.getElementById("template-modal-backdrop").hidden = false;
+}
+
+async function loadTemplateById(id) {
+  const chosen = availableTemplates.find((t) => t.id === id);
+  if (!chosen) return;
 
   let mode = "replace";
   if (files.size > 0) {
-    const templateLang = chosen && chosen.language;
+    const templateLang = chosen.language;
     const existingLangs = new Set([...files.keys()].map(modeFor));
     const conflict = templateLang && [...existingLangs].some((l) => l !== templateLang);
+    const isMulti = (chosen.files || []).length > 1;
     const choices = [
-      { id: "replace", label: "Replace files in current project", desc: `Clear existing HDL files in "${currentProject}" and load this template.` },
-      { id: "new_proj", label: "Create a new project from template", desc: `Keep "${currentProject}" intact and open a fresh project.` },
+      { id: "replace", label: "Replace files in current project", desc: `Clear existing HDL files in "${currentProject}" and load this tutorial.` },
+      { id: "new_proj", label: "Open in a new project", desc: `Keep "${currentProject}" untouched and start a fresh project.` },
     ];
-    if (!conflict) {
+    if (!conflict && !isMulti) {
       choices.push({ id: "add", label: "Add alongside existing files", desc: "Useful when adding a testbench or helper module of the same language." });
     }
     mode = await openChoiceModal({
-      title: `Load "${(chosen && chosen.title) || id}"`,
+      title: `Load "${chosen.title || id}"`,
       message: conflict
-        ? "This template uses a different HDL language than the files currently open."
-        : "How would you like to load this template?",
+        ? "This tutorial uses a different language than your open files."
+        : "Where should I load this tutorial?",
       choices,
     });
     if (!mode) return;
@@ -2531,7 +2624,7 @@ async function useTemplate() {
   if (mode === "new_proj") {
     const projName = await openPromptModal({
       title: "New Project Name",
-      defaultValue: id.replace(/[^A-Za-z0-9_\-]/g, "_"),
+      defaultValue: id.replace(/^tut_\d+_/, "").replace(/[^A-Za-z0-9_\-]/g, "_"),
       confirmText: "Create & Load",
       validate: (val) =>
         /^[A-Za-z0-9][A-Za-z0-9_\-]{0,63}$/.test(val)
@@ -2555,7 +2648,7 @@ async function useTemplate() {
   const replace = mode === "replace";
   const body = await post({ action: "template", template: id, replace });
   if (!body.name) {
-    showToast(body.detail || "Could not load template");
+    showToast(body.detail || "Could not load tutorial");
     return;
   }
   if (replace) {
@@ -2563,11 +2656,32 @@ async function useTemplate() {
     savedContent.clear();
     projectMeta = { ...projectMeta, top: null, pullups: [] };
   }
-  files.set(body.name, body.content);
-  savedContent.set(body.name, body.content);
+  const loadedFiles = (body.files && body.files.length)
+    ? body.files
+    : [{ name: body.name, content: body.content }];
+  for (const f of loadedFiles) {
+    files.set(f.name, f.content);
+    savedContent.set(f.name, f.content);
+  }
+  if (body.sim_stop_ns && body.sim_stop_ns > savedSimStop()) {
+    const sel = document.getElementById("opt-sim-stop");
+    if (sel) {
+      const opts = [...sel.options].map((o) => Number(o.value)).filter(Boolean);
+      const best = opts.find((v) => v >= body.sim_stop_ns) || opts[opts.length - 1];
+      if (best) {
+        sel.value = String(best);
+        storeSet(SIM_STOP_KEY, best);
+      }
+    }
+  }
   setActive(body.name);
   await refreshPinout();
-  showToast(`Loaded ${body.name}`);
+  const hint = body.has_build && body.has_sim
+    ? " — click Synthesize or Simulate"
+    : body.has_sim
+      ? " — click Simulate"
+      : "";
+  showToast(`Loaded ${loadedFiles.length} ${loadedFiles.length === 1 ? "file" : "files"}${hint}`);
 }
 
 /* ---------- Diagnostics: gutter markers, inline widgets, Problems tab ---------- */
@@ -4345,6 +4459,12 @@ document.getElementById("wave-signals-modal-done").onclick = closeWaveSignalsMod
 document.getElementById("wave-signals-modal-backdrop").addEventListener("click", (e) => {
   if (e.target === e.currentTarget) closeWaveSignalsModal();
 });
+document.getElementById("template-modal-close").onclick = closeTemplateModal;
+document.getElementById("template-modal-backdrop").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) closeTemplateModal();
+});
+document.getElementById("tpl-lang-verilog").onclick = () => setTemplateModalLang("verilog");
+document.getElementById("tpl-lang-vhdl").onclick = () => setTemplateModalLang("vhdl");
 
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
@@ -4365,6 +4485,10 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key === "Escape") {
+    if (!document.getElementById("template-modal-backdrop").hidden) {
+      closeTemplateModal();
+      return;
+    }
     if (!document.getElementById("wave-signals-modal-backdrop").hidden) {
       closeWaveSignalsModal();
       return;
@@ -4604,7 +4728,6 @@ cardHelpPop.addEventListener("mouseenter", cancelHideCardHelp);
 cardHelpPop.addEventListener("mouseleave", scheduleHideCardHelp);
 
 document.getElementById("btn-board-picker").onclick = openBoardModal;
-document.getElementById("brand-trigger").onclick = openBoardModal;
 
 document.getElementById("project-select").onchange = (e) => loadProject(e.target.value);
 document.getElementById("btn-new-project").onclick = createProject;
@@ -4943,10 +5066,16 @@ setInterval(refreshBoardFallback, 4000);
   await loadProject(currentProject);
 
   if (files.size === 0 && availableTemplates.length) {
-    const body = await post({ action: "template", template: availableTemplates[0].id, replace: true });
+    const starter = availableTemplates.find((t) => t.id === "blinky_verilog") || availableTemplates[0];
+    const body = await post({ action: "template", template: starter.id, replace: true });
     if (body.name) {
-      files.set(body.name, body.content);
-      savedContent.set(body.name, body.content);
+      const loadedFiles = (body.files && body.files.length)
+        ? body.files
+        : [{ name: body.name, content: body.content }];
+      for (const f of loadedFiles) {
+        files.set(f.name, f.content);
+        savedContent.set(f.name, f.content);
+      }
       setActive(body.name);
       await refreshPinout();
     }

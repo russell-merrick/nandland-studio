@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from nandland_studio.server import app
 from nandland_studio.toolchain.parser import parse_errors, parse_stats
-from nandland_studio.toolchain.paths import build_dir, tool_env
+from nandland_studio.toolchain.paths import build_dir, tool_env, tool_path, toolchain_root
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = "python scripts/bundle_toolchain.py --target windows-x64"
@@ -172,20 +172,21 @@ def test_spec_and_release_workflow_are_valid():
 
 def test_windows_toolchain_binaries_run():
     _require_tools()
-    root = ROOT / "toolchain" / "windows-x64"
+    root = toolchain_root()
     env = tool_env()
     checks = (
-        (root / "bin" / "yosys.exe", ["-V"], {0}),
-        (root / "ghdl" / "bin" / "ghdl.exe", ["--version"], {0}),
-        (root / "bin" / "nextpnr-ice40.exe", ["--version"], {0}),
-        (root / "bin" / "icepack.exe", [], {0, 1}),
-        (root / "bin" / "icetime.exe", ["-h"], {0, 1}),
+        (tool_path("yosys"), ["-V"], {0}),
+        (tool_path("ghdl"), ["--version"], {0}),
+        (tool_path("nextpnr-ice40"), ["--version"], {0}),
+        (tool_path("icepack"), [], {0, 1}),
+        (tool_path("icetime"), ["-h"], {0, 1}),
     )
     for path, args, codes in checks:
         completed = subprocess.run(
             [str(path), *args],
             cwd=root,
             env=env,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             errors="replace",

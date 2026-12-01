@@ -33,6 +33,7 @@ from nandland_studio.toolchain.pcf_filter import (
     design_ports,
     detect_top,
     guard_pll,
+    is_testbench_name,
     language_of,
     render_constraints,
     render_icetime_constraints,
@@ -40,7 +41,24 @@ from nandland_studio.toolchain.pcf_filter import (
 from nandland_studio.toolchain.vcd import parse_vcd
 
 _MODULE_RE = re.compile(r"(?m)^\s*module\s+\\?([A-Za-z_]\w*)\b")
+_INCLUDE_RE = re.compile(r'(?m)^\s*`include\s+"([^"]+)"')
 _CANCELLED_CODE = -2
+
+
+def _exclude_included_verilog(sources: list[Path]) -> list[Path]:
+    """Omit sibling files that another Verilog/SV file already pulls in via `include."""
+    included: set[str] = set()
+    for path in sources:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for match in _INCLUDE_RE.finditer(text):
+            included.add(Path(match.group(1)).name.lower())
+    if not included:
+        return sources
+    filtered = [p for p in sources if p.name.lower() not in included]
+    return filtered or sources
 
 
 @dataclass
@@ -301,6 +319,13 @@ async def build_project(
     if len(languages) != 1:
         return BuildResult(False, "Build Verilog or VHDL, not both in the same run.", logs=logs, board=board.id)
     language = next(iter(languages))
+
+    # Skip simulation testbench files (*_tb.*) during synthesis unless the user explicitly targets one.
+    if not top or not is_testbench_name(str(top)):
+        non_tb = [item for item in files if not is_testbench_name(item[0])]
+        if non_tb:
+            files = non_tb
+
     try:
         guard_pll(
             files,
@@ -331,7 +356,7 @@ async def build_project(
 
     if top is None or not str(top).strip():
         try:
-            top = detect_top(files, language)
+            top = detect_top(files, language, prefer_testbench=False)
         except ValueError as exc:
             await _emit(logs, on_line, f"ERROR: {exc}")
             return BuildResult(
@@ -439,7 +464,7 @@ async def build_project(
         await _stage(on_stage, "analyze", "done")
     else:
         await _stage(on_stage, "analyze", "done")
-        read_files = sources
+        read_files = _exclude_included_verilog(sources)
 
     await _stage(on_stage, "synth", "running")
     script = workdir / "synth.ys"
@@ -635,7 +660,7 @@ async def simulate_project(
 
     if top is None or not str(top).strip():
         try:
-            top = detect_top(files, language)
+            top = detect_top(files, language, prefer_testbench=True)
         except ValueError as exc:
             await _emit(logs, on_line, f"ERROR: {exc}")
             return SimResult(False, str(exc), logs=logs, stop_time_ns=stop_ns)
@@ -703,12 +728,12 @@ async def simulate_project(
 
         # If the Verilog testbench has no $dumpfile/$dumpvars, compile a small companion dumper.
         combined = "\n".join(content for _name, content in files)
-        compile_sources = list(sources)
+        compile_sources = _exclude_included_verilog(list(sources))
         if "$dumpfile" not in combined:
-            wrapper = simdir / "_goboard_vcd_dump.v"
+            wrapper = simdir / "_nandland_vcd_dump.v"
             wrapper.write_text(
                 "`timescale 1ns/1ps\n"
-                "module _goboard_vcd_dump;\n"
+                "module _nandland_vcd_dump;\n"
                 "  initial begin\n"
                 f'    $dumpfile("{vcd_path.name}");\n'
                 f"    $dumpvars(0, {top});\n"
@@ -719,7 +744,7 @@ async def simulate_project(
                 newline="\n",
             )
             compile_sources.append(wrapper)
-            top_args = ["-s", top, "-s", "_goboard_vcd_dump"]
+            top_args = ["-s", top, "-s", "_nandland_vcd_dump"]
         else:
             top_args = ["-s", top]
 

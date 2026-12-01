@@ -33,7 +33,7 @@ BIN_TOOLS = {"yosys", "yosys-abc", "nextpnr-ice40", "icepack", "icetime", "ghdl"
 USER_AGENT = "nandland-studio-bundler"
 GHDL_UCRT_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-ucrt64.zip"
 GHDL_MINGW_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-mingw64.zip"
-DROP_CHIP = ("5k", "8k", "384", "u4k", "lm4k")
+DROP_CHIP = ("8k", "384", "u4k", "lm4k")
 SYSTEM_DLLS = {
     "kernel32.dll", "user32.dll", "advapi32.dll", "shell32.dll", "ole32.dll", "oleaut32.dll",
     "ws2_32.dll", "ntdll.dll", "msvcrt.dll", "ucrtbase.dll", "vcruntime140.dll", "vcruntime140_1.dll",
@@ -48,7 +48,11 @@ def log(message: str) -> None:
 
 
 def request_json(url: str) -> object:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=60) as response:
         return json.load(response)
 
@@ -175,6 +179,11 @@ def classify(name: str, target: str) -> str | None:
         if stem in BIN_TOOLS:
             return f"bin/{filename}"
         return None
+    if target.startswith("darwin") and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
+        stem = Path(filename).stem.lower()
+        if lower.endswith(".dylib") or stem in BIN_TOOLS:
+            return f"libexec/{filename}"
+        return None
     if target.startswith("darwin") and "lib" in parts and lower.endswith(".dylib"):
         index = parts.index("lib")
         return "/".join(parts[index:])
@@ -206,7 +215,7 @@ def classify(name: str, target: str) -> str | None:
         if len(rel) >= 3 and rel[1] == "icebox":
             if any(token in lower for token in DROP_CHIP):
                 return None
-            if "1k" in lower or lower.endswith(".py"):
+            if "1k" in lower or "5k" in lower or lower.endswith(".py"):
                 return "/".join(rel)
     if target == "windows-x64" and "lib" in parts and lower.endswith(".dll") and parts.index("lib") == len(parts) - 2:
         return f"bin/{filename}"
@@ -220,10 +229,22 @@ def safe_dest(root: Path, relative: str) -> Path:
     return dest
 
 
+def _apply_mode(path: Path, member: tarfile.TarInfo, relative: str) -> None:
+    if sys.platform == "win32":
+        return
+    mode = (member.mode & 0o777) or 0o644
+    if relative.startswith(("bin/", "libexec/")) and not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf")):
+        mode |= 0o755
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
 def extract_tgz(archive: Path, dest: Path, target: str) -> None:
     log(f"extract {archive.name}")
     dest.mkdir(parents=True, exist_ok=True)
-    symlinks: list[tuple[str, str]] = []
+    symlinks: list[tuple[str, str, str]] = []
     written = 0
     last = time.monotonic()
     with tarfile.open(archive, "r:gz") as tar:
@@ -246,6 +267,7 @@ def extract_tgz(archive: Path, dest: Path, target: str) -> None:
             target_path.parent.mkdir(parents=True, exist_ok=True)
             with target_path.open("wb") as out:
                 shutil.copyfileobj(handle, out)
+            _apply_mode(target_path, member, relative)
             written += 1
             now = time.monotonic()
             if now - last > 2:
@@ -277,10 +299,12 @@ def _materialize_symlinks(tar: tarfile.TarFile, dest: Path, symlinks: list[tuple
         handle = tar.extractfile(member)
         if handle is None:
             continue
-        path = safe_dest(dest, wanted[name])
+        relative = wanted[name]
+        path = safe_dest(dest, relative)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("wb") as out:
             shutil.copyfileobj(handle, out)
+        _apply_mode(path, member, relative)
 
 
 def _copy_local(src: Path, dest: Path) -> None:
@@ -467,7 +491,7 @@ def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
         env["PYTHONNOUSERSITE"] = "1"
         env.pop("PYTHONPATH", None)
     try:
-        completed = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, errors="replace", timeout=120)
+        completed = subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
     except OSError as exc:
         return 127, str(exc)
     return completed.returncode, (completed.stdout or "") + (completed.stderr or "")

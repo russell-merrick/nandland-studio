@@ -41,6 +41,8 @@ class BoardProfile:
     tagline: str = ""
     description: str = ""
     features: tuple[str, ...] = ()
+    purchase_url: str = ""
+    purchase_label: str = ""
     sim_widgets: dict = field(default_factory=dict)
 
     @property
@@ -93,6 +95,8 @@ class BoardProfile:
             "tagline": self.tagline,
             "description": self.description,
             "features": list(self.features),
+            "purchase_url": self.purchase_url,
+            "purchase_label": self.purchase_label,
             "specs": self.specs,
             "sim_widgets": self.sim_widgets,
         }
@@ -133,6 +137,8 @@ BOARDS: dict[str, BoardProfile] = {
             "512-color VGA port and a 12-pin PMOD header",
             "25 MHz clock, Micro-USB flasher, and built-in UART",
         ),
+        purchase_url="https://nandland.com/the-go-board/",
+        purchase_label="Buy Go Board on Nandland",
         sim_widgets={
             "leds": [
                 {"port": "o_LED_1", "active_low": False},

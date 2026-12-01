@@ -28,6 +28,7 @@ def test_board_registry_exposes_all_supported_boards():
     assert gb.has_pll is False
     assert gb.package_pins == 100
     assert gb.flash_driver == "ft2232h"
+    assert gb.purchase_url == "https://nandland.com/the-go-board/"
     assert gb.pcf_path().is_file()
 
     stick = get_board("icestick")
