@@ -2090,6 +2090,15 @@ function renderEditorTabs() {
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-selected", name === active ? "true" : "false");
     tab.onclick = () => setActive(name);
+    tab.addEventListener("mousedown", (event) => {
+      if (event.button === 1) event.preventDefault();
+    });
+    tab.addEventListener("auxclick", (event) => {
+      if (event.button !== 1) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeTab(name);
+    });
 
     const isVhdl = modeFor(name) === "vhdl";
     const badge = document.createElement("span");
@@ -3541,7 +3550,7 @@ function setBusy(value, allowCancel = false) {
   document.getElementById("btn-flash").disabled = value;
   document.getElementById("btn-erase").disabled = value;
   document.getElementById("btn-board-picker").disabled = value;
-  document.getElementById("btn-cancel").hidden = !(value && allowCancel);
+  document.getElementById("btn-cancel").disabled = !(value && allowCancel);
 }
 
 function currentFilePayload() {
