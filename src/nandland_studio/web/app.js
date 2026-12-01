@@ -1166,14 +1166,23 @@ function setupHwZoom(key, viewportId, stageId, hudId, onZoomChange = null) {
     apply();
   }
 
-  // Trackpad pinch-to-zoom (Ctrl+wheel)
+  // Ctrl/Cmd + wheel zooms. Shift + wheel pans left and right when zoomed in.
   viewport.addEventListener(
     "wheel",
     (e) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const factor = Math.exp(-e.deltaY * 0.008);
-      zoomAround(state.scale * factor, e.clientX, e.clientY);
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const factor = Math.exp(-e.deltaY * 0.008);
+        zoomAround(state.scale * factor, e.clientX, e.clientY);
+        return;
+      }
+      if (e.shiftKey) {
+        e.preventDefault();
+        if (state.scale <= 1.001) return;
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        state.tx -= delta;
+        apply();
+      }
     },
     { passive: false },
   );
@@ -5056,10 +5065,25 @@ document.getElementById("wave-signals").addEventListener("scroll", drawWaveform)
 const waveCanvas = document.getElementById("wave-canvas");
 waveCanvas.addEventListener("wheel", (e) => {
   if (!waveData) return;
-  e.preventDefault();
   const rect = waveCanvas.getBoundingClientRect();
   const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-  zoomWave(e.deltaY > 0 ? 1.3 : 0.75, frac);
+  // Ctrl/Cmd + wheel zooms in and out around the pointer.
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    zoomWave(Math.exp(e.deltaY * 0.004), frac);
+    return;
+  }
+  // Shift + wheel pans left and right in time.
+  if (e.shiftKey) {
+    e.preventDefault();
+    const end = Math.max(1, waveData.end_time || 1);
+    const span = waveViewEnd - waveViewStart;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const shift = (delta / Math.max(1, rect.width)) * span;
+    waveViewStart = Math.max(0, Math.min(end - span, waveViewStart + shift));
+    waveViewEnd = waveViewStart + span;
+    drawWaveform();
+  }
 }, { passive: false });
 waveCanvas.addEventListener("mousedown", (e) => {
   if (!waveData || e.button !== 0) return;
