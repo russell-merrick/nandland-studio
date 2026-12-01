@@ -97,6 +97,21 @@ const HELP = {
     url: "https://nandland.com/lesson-11-what-is-propagation-delay/",
     label: "Nandland: What is Propagation Delay & Timing?",
   },
+  Simulate: {
+    text: "Runs your testbench in software (no FPGA board needed) so you can check signals in the Waveform viewer and watch the virtual board respond before touching hardware.",
+    url: "https://nandland.com/project-6-how-to-simulate-your-fpga-designs/",
+    label: "Nandland: How to Simulate Your FPGA Designs",
+  },
+  Synthesize: {
+    text: "Turns your Verilog or VHDL into real FPGA hardware — LUTs, flip-flops, routing, and a static timing check — without needing a board plugged in. Updates the Schematic, Floorplan, and resource counts.",
+    url: "https://nandland.com/lesson-6-synthesizable-vs-non-synthesizable-code/",
+    label: "Nandland: Synthesizable vs. Non-Synthesizable Code",
+  },
+  "Build + Program FPGA": {
+    text: "Runs the full build (synthesis, place & route, timing, bitstream) and writes the result to your plugged-in FPGA board's SPI flash so it starts running immediately.",
+    url: "https://nandland.com/project-1-your-first-go-board-project/",
+    label: "Nandland: Your First Go Board Project",
+  },
 };
 
 const STAGE_PROGRESS = {
@@ -2983,7 +2998,7 @@ function hideCardHelp() {
   const pop = document.getElementById("card-help");
   pop.hidden = true;
   delete pop.dataset.for;
-  for (const button of document.querySelectorAll(".card .help")) {
+  for (const button of document.querySelectorAll(".help[data-help]")) {
     button.setAttribute("aria-expanded", "false");
   }
 }
@@ -4840,6 +4855,39 @@ cardsEl.addEventListener("click", (event) => {
 const cardHelpPop = document.getElementById("card-help");
 cardHelpPop.addEventListener("mouseenter", cancelHideCardHelp);
 cardHelpPop.addEventListener("mouseleave", scheduleHideCardHelp);
+
+const headerActions = document.querySelector("header .actions");
+if (headerActions) {
+  headerActions.addEventListener("mouseover", (event) => {
+    const button = event.target.closest(".help[data-help]");
+    if (button) showCardHelp(button);
+  });
+  headerActions.addEventListener("mouseout", (event) => {
+    const button = event.target.closest(".help[data-help]");
+    if (!button) return;
+    const to = event.relatedTarget;
+    if (to && (button.contains(to) || cardHelpPop.contains(to))) return;
+    scheduleHideCardHelp();
+  });
+  headerActions.addEventListener("focusin", (event) => {
+    const button = event.target.closest(".help[data-help]");
+    if (button) showCardHelp(button);
+  });
+  headerActions.addEventListener("focusout", (event) => {
+    const button = event.target.closest(".help[data-help]");
+    if (!button) return;
+    const to = event.relatedTarget;
+    if (to && cardHelpPop.contains(to)) return;
+    scheduleHideCardHelp();
+  });
+  headerActions.addEventListener("click", (event) => {
+    const button = event.target.closest(".help[data-help]");
+    if (!button) return;
+    event.stopPropagation();
+    if (!cardHelpPop.hidden && cardHelpPop.dataset.for === button.dataset.help) hideCardHelp();
+    else showCardHelp(button);
+  });
+}
 
 document.getElementById("btn-board-picker").onclick = openBoardModal;
 
