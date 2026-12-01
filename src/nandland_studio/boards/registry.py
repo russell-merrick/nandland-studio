@@ -126,12 +126,12 @@ BOARDS: dict[str, BoardProfile] = {
         flash_driver="ft2232h",
         openfpgaloader_board="ice40_generic",
         badge="Beginner Favorite",
-        tagline="All-in-one FPGA learning board with built-in I/O & VGA",
-        description="Compact Lattice iCE40HX1K board designed for hands-on Verilog & VHDL projects without needing a breadboard.",
+        tagline="All-in-one learning board with built-in I/O and VGA",
+        description="Everything you need to learn Verilog or VHDL on one board — no breadboard or extra parts required.",
         features=(
-            "4 LEDs, 4 tactile switches & dual 7-segment displays",
-            "512-color VGA port + 12-pin PMOD expansion header",
-            "25 MHz onboard clock + Micro-USB flasher & UART",
+            "4 LEDs, 4 pushbuttons, and two 7-segment displays",
+            "512-color VGA port and a 12-pin PMOD header",
+            "25 MHz clock, Micro-USB flasher, and built-in UART",
         ),
         sim_widgets={
             "leds": [
@@ -178,12 +178,12 @@ BOARDS: dict[str, BoardProfile] = {
         flash_driver="ft2232h",
         openfpgaloader_board="ice40_generic",
         badge="USB Stick",
-        tagline="USB thumb-drive FPGA stick with hardware PLL & 16 raw GPIOs",
-        description="Official Lattice evaluation kit in a plug-in USB-A form factor with hardware PLL support and generous expansion headers.",
+        tagline="USB-stick FPGA board with hardware PLL and 16 raw I/O pins",
+        description="Lattice's plug-in USB evaluation board. Includes a hardware PLL and breaks out 16 extra I/O pins.",
         features=(
-            "5-LED compass cross (4 red + 1 green) & IrDA transceiver",
-            "12 MHz clock with hardware SB_PLL40 support",
-            "12-pin PMOD + 16 through-hole 3.3V GPIOs (J1 & J3)",
+            "5 LEDs in a compass cross (4 red, 1 green) plus IrDA",
+            "12 MHz clock with hardware PLL (SB_PLL40)",
+            "12-pin PMOD and 16 through-hole 3.3V pins (J1 and J3)",
         ),
         sim_widgets={
             "leds": [
@@ -221,12 +221,12 @@ BOARDS: dict[str, BoardProfile] = {
         flash_driver="ft2232h",
         openfpgaloader_board="ice40_generic",
         badge="5K Logic + DSP",
-        tagline="Open-hardware UP5K board with 5,280 LUTs, 128 KB SPRAM & snap-off PMOD",
-        description="Popular open-source Lattice UP5K board with big logic capacity for RISC-V soft cores, audio/video projects, and 3 PMOD ports.",
+        tagline="Open-hardware UP5K board with 5,280 LUTs and a snap-off PMOD",
+        description="Open-hardware UP5K board with 5,280 LUTs and 128 KB of RAM — plenty of room for soft-core CPUs, audio, and video.",
         features=(
-            "5,280 LUT4, 30 BRAM, 128 KB SPRAM & 8 DSP MAC blocks",
-            "2 onboard LEDs + snap-off 5-LED & 3-button PMOD",
-            "USB-C power with built-in FT2232H flasher & UART",
+            "5,280 LUTs, 30 BRAM blocks, 128 KB SPRAM, and 8 DSP blocks",
+            "2 onboard LEDs plus a snap-off 5-LED, 3-button PMOD",
+            "USB-C power with built-in FT2232H flasher and UART",
         ),
         sim_widgets={
             "leds": [
@@ -274,12 +274,12 @@ BOARDS: dict[str, BoardProfile] = {
         flash_driver="openfpgaloader",
         openfpgaloader_board="upduino3",
         badge="Breadboard Friendly",
-        tagline="Ultra-compact breadboard UP5K FPGA board with onboard RGB LED",
-        description="Low-cost open-source iCE40UP5K DIP module that plugs straight into a breadboard with 31 GPIOs and a bright RGB LED.",
+        tagline="Small breadboard UP5K board with 31 I/O pins and an RGB LED",
+        description="Low-cost UP5K board that plugs straight into a breadboard with 31 I/O pins and an RGB LED. Flashes via openFPGALoader.",
         features=(
-            "5,280 LUT4, 30 BRAM, 128 KB SPRAM & hardware PLL",
-            "Onboard RGB LED (high-current open-drain drivers)",
-            "31 breadboard-friendly 3.3V GPIO pins + Micro-USB",
+            "5,280 LUTs, 30 BRAM blocks, 128 KB SPRAM, and hardware PLL",
+            "Onboard RGB LED with high-current drivers",
+            "31 breadboard-friendly 3.3V I/O pins and Micro-USB",
         ),
         sim_widgets={
             "leds": [

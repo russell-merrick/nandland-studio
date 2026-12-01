@@ -24,8 +24,8 @@ def _require_openfpgaloader(board_name: str) -> Path:
     exe = find_openfpgaloader()
     if exe is None:
         raise FlashError(
-            f"Flashing {board_name} requires openFPGALoader, which is not installed on PATH yet. "
-            "Synthesis, schematic, floorplan, and simulation still work locally — install OSS CAD Suite or openFPGALoader to flash this board."
+            f"Flashing {board_name} needs openFPGALoader, which isn't on your PATH yet. "
+            "You can still simulate, synthesize, and inspect the schematic and floorplan — install openFPGALoader (or OSS CAD Suite) when you're ready to program the board."
         )
     return exe
 

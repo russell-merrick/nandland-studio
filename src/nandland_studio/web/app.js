@@ -72,27 +72,27 @@ const SIM_STOP_KEY = "nandland-studio-sim-stop";
 const DEFAULT_LIMITS = { lut4_max: 1280, dff_max: 1280, bram_max: 16, io_max: 72, fmax_target_mhz: 25 };
 const HELP = {
   LUT4: {
-    text: "A LUT4 is a 4-input lookup table inside each logic cell that implements arbitrary combinational logic (gates, muxes, comparators, arithmetic). This shows how many logic cells the routed design uses out of the target FPGA's capacity.",
+    text: "A Look-Up Table (LUT) is the basic building block of an FPGA. A 4-input LUT can build any logic gate, mux, or math function from up to 4 inputs. This bar shows how many of your chip's LUTs your design uses.",
     url: "https://nandland.com/lesson-4-what-is-a-look-up-table-lut/",
     label: "Nandland: What is a Look-Up Table (LUT)?",
   },
   "Flip-Flops": {
-    text: "A flip-flop latches one bit on the rising edge of the clock, forming counters, registers, and state machines. Each iCE40 logic cell pairs one D flip-flop with one LUT4.",
+    text: "A flip-flop remembers one bit of data on every rising clock edge. They're how you build counters, registers, and state machines. Each iCE40 logic cell pairs one flip-flop with one LUT.",
     url: "https://nandland.com/lesson-5-what-is-a-flip-flop/",
     label: "Nandland: What is a Flip-Flop?",
   },
   BRAM: {
-    text: "Embedded Block RAM tiles store buffers, FIFOs, or ROM tables separately from logic flip-flops. Each used block consumes a full 4 Kbit EBR tile.",
+    text: "Block RAM (BRAM) is dedicated memory built into the FPGA. Use it for FIFOs, buffers, and lookup tables so you don't burn all your flip-flops. Each block holds 4 Kbits.",
     url: "https://nandland.com/lesson-15-what-is-a-block-ram-bram/",
     label: "Nandland: What is Block RAM (BRAM)?",
   },
   IO: {
-    text: "User I/O pads connect top-level HDL ports to physical package pins through programmable input/output buffers and optional internal pull-ups.",
+    text: "I/O pins connect the signals in your code to the physical pins on the chip — LEDs, switches, UART, VGA, and headers.",
     url: "https://nandland.com/project-1-your-first-go-board-project/",
     label: "Nandland: Mapping Pins & I/O on the Go Board",
   },
   "Timing Closure": {
-    text: "Fmax is the highest clock frequency at which every register-to-register path settles inside one clock period, measured by icetime static timing analysis. Positive slack means timing passes with margin.",
+    text: "Fmax is the fastest clock your design can safely run at before signals stop arriving on time between flip-flops. If Fmax is higher than your board's clock (positive slack), your design passes timing.",
     url: "https://nandland.com/lesson-11-what-is-propagation-delay/",
     label: "Nandland: What is Propagation Delay & Timing?",
   },
@@ -559,23 +559,19 @@ function renderBoardSelector() {
 
 const BOARD_INFO_FALLBACK = {
   goboard: {
-    description: "Compact Lattice iCE40HX1K board designed for hands-on Verilog & VHDL projects without needing a breadboard.",
+    description: "Everything you need to learn Verilog or VHDL on one board — no breadboard or extra parts required.",
     features: [
-      "iCE40HX1K-VQ100 · 1,280 LUT4 · 16 BRAM (64 Kbit)",
-      "25 MHz crystal clock (pin 15)",
-      "4 LEDs, 4 tactile switches & dual 7-segment displays",
-      "512-color VGA port + 12-pin PMOD expansion header",
-      "Micro-USB power, SPI flash programming & UART bridge",
+      "4 LEDs, 4 pushbuttons, and two 7-segment displays",
+      "512-color VGA port and a 12-pin PMOD header",
+      "25 MHz clock, Micro-USB flasher, and built-in UART",
     ],
   },
   icestick: {
-    description: "Official Lattice evaluation kit in a plug-in USB-A form factor with hardware PLL support and generous expansion headers.",
+    description: "Lattice's plug-in USB evaluation board. Includes a hardware PLL and breaks out 16 extra I/O pins.",
     features: [
-      "iCE40HX1K-TQ144 · 1,280 LUT4 · 16 BRAM · Hardware PLL",
-      "12 MHz onboard clock (pin 21) + SB_PLL40 support",
-      "5-LED compass cross (4 red + 1 green) & IrDA transceiver",
-      "12-pin PMOD + 16 through-hole 3.3V GPIOs (J1 & J3)",
-      "Direct USB-A plug with FT2232HL flasher & UART",
+      "5 LEDs in a compass cross (4 red, 1 green) plus IrDA",
+      "12 MHz clock with hardware PLL (SB_PLL40)",
+      "12-pin PMOD and 16 through-hole 3.3V pins (J1 and J3)",
     ],
   },
 };
@@ -1372,7 +1368,7 @@ function renderPackageSvg(profile, groups) {
     el.addEventListener("mouseleave", () => {
       if (port) setPortHover(port, false);
       document.getElementById("package-hover-info").textContent =
-        "QFP package pinout (pin 1 top-left, counter-clockwise) · Hover any pin · Pinch to zoom";
+        "Chip package pinout (pin 1 top-left, counter-clockwise) · Hover any pin · Pinch to zoom";
     });
   }
 }
@@ -1414,7 +1410,7 @@ function drawFloorplan() {
   if (!floorplanData || !(floorplanData.tiles || []).length) {
     ctx.fillStyle = muted;
     ctx.font = "12px monospace";
-    ctx.fillText("Click Synthesize to generate the placed die floorplan heatmap.", 14, height / 2);
+    ctx.fillText("Click Synthesize to see where your logic lands on the FPGA.", 14, height / 2);
     return;
   }
 
@@ -1497,7 +1493,7 @@ function drawFloorplan() {
 
 function schematicDefaultCaption() {
   if (!schematicData || !(schematicData.nodes || []).length) {
-    return "Click Synthesize to visualize your HDL as logic blocks, muxes, and registers · Pinch to zoom";
+    return "Click Synthesize to turn your code into a block diagram · Pinch to zoom";
   }
   const s = schematicData.summary || {};
   const parts = [];
@@ -1532,8 +1528,8 @@ function renderSchematicSvg() {
     svg.setAttribute("viewBox", "0 0 740 240");
     svg.innerHTML = `
       <rect width="740" height="240" fill="${bg}"/>
-      <text x="370" y="116" text-anchor="middle" fill="${muted}" font-size="13" font-family="Segoe UI, sans-serif">Click Synthesize to generate the RTL schematic diagram.</text>
-      <text x="370" y="138" text-anchor="middle" fill="${muted}" opacity="0.65" font-size="11" font-family="monospace">Shows inputs, registers (D-FF), adders, muxes, gates, and outputs.</text>
+      <text x="370" y="116" text-anchor="middle" fill="${muted}" font-size="13" font-family="Segoe UI, sans-serif">Click Synthesize to see your design as a block diagram.</text>
+      <text x="370" y="138" text-anchor="middle" fill="${muted}" opacity="0.65" font-size="11" font-family="monospace">Shows inputs, flip-flops, adders, muxes, gates, and outputs.</text>
     `;
     if (info) info.textContent = schematicDefaultCaption();
     return;
@@ -2411,7 +2407,7 @@ async function loadProject(projectName) {
   if (anyDirty()) {
     const ok = await openConfirmModal({
       title: "Unsaved Changes",
-      message: "You have unsaved edits in the current workspace. Switch projects anyway?",
+      message: "You have unsaved edits in this project. Switch anyway?",
       confirmText: "Switch Project",
       danger: true,
     });
@@ -2908,7 +2904,7 @@ function setPortHover(port, on) {
     const pkg = activeBoard ? activeBoard.package.toUpperCase() : "VQ100";
     infoEl.textContent = `${port} · ${pkg} pin ${info.pin} · ${info.group} · ${flags}`;
   } else if (!on) {
-    infoEl.textContent = "Hover any component or pin to inspect · Pinch to zoom";
+    infoEl.textContent = "Hover any part or pin to inspect · Pinch to zoom";
   }
 }
 
@@ -2959,7 +2955,7 @@ function renderPinout(groups, unmapped) {
     pill.textContent = `${bad.length} unmapped port${bad.length === 1 ? "" : "s"}`;
     banner.hidden = false;
     const bname = activeBoard ? activeBoard.short_name : "board";
-    banner.innerHTML = `<strong>Unmapped top-level ports for ${escapeHtml(bname)}:</strong> ${bad.map((p) => `<code>${escapeHtml(p)}</code>`).join(", ")}.`;
+    banner.innerHTML = `<strong>No pin match on ${escapeHtml(bname)}:</strong> ${bad.map((p) => `<code>${escapeHtml(p)}</code>`).join(", ")}. Check spelling and capitalization against the board pins below.`;
   } else {
     pill.hidden = true;
     banner.hidden = true;
@@ -3420,8 +3416,8 @@ async function eraseFlash() {
   if (busy) return;
   setSettingsOpen(false);
   const ok = await openConfirmModal({
-    title: "Erase SPI Configuration Flash?",
-    message: "This erases the configuration flash on the connected FPGA board. The board will stay unconfigured until programmed again.",
+    title: "Erase SPI Flash?",
+    message: "This wipes the flash memory on your connected board. The FPGA stays blank until you program it again.",
     confirmText: "Erase Flash",
     danger: true,
   });
@@ -4664,7 +4660,7 @@ document.getElementById("btn-shutdown").onclick = async () => {
   setSettingsOpen(false);
   const ok = await openConfirmModal({
     title: "Stop Background Server?",
-    message: "This shuts down the local Nandland Studio server process. Double-click the Desktop shortcut anytime to start it again.",
+    message: "This stops the local Nandland Studio server. Open the Desktop shortcut anytime to start it back up.",
     confirmText: "Stop Server",
     danger: true,
   });

@@ -49,22 +49,22 @@
     </div>
 
     <div class="actions">
-      <button id="btn-sim" type="button" class="btn-ico" title="Run HDL testbench simulation (GHDL / Icarus)">
+      <button id="btn-sim" type="button" class="btn-ico" title="Run your testbench and inspect waveforms">
         <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 10.5h2.5v-5h3v5h3v-5H14"/></svg>
         <span>Simulate</span>
       </button>
 
-      <button id="btn-build" type="button" class="btn-ico" title="Synthesize, place, route, and run icetime (Ctrl+Enter)">
+      <button id="btn-build" type="button" class="btn-ico" title="Synthesize, place, route, and check timing (Ctrl+Enter)">
         <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5l8 4.5-8 4.5V3.5z"/></svg>
         <span>Synthesize</span>
       </button>
 
       <div class="btn-group">
-        <button id="btn-flash-only" type="button" class="btn-ico" disabled title="Program the last built top.bin without rebuilding">
+        <button id="btn-flash-only" type="button" class="btn-ico" disabled title="Flash the last built bitstream without rebuilding">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1.5L3.5 9H8l-1 5.5L12.5 7H8l1-5.5z"/></svg>
           <span>Flash</span>
         </button>
-        <button id="btn-flash" type="button" class="primary btn-ico" title="Synthesize and flash the target FPGA board">
+        <button id="btn-flash" type="button" class="primary btn-ico" title="Build your design and program the board">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"/></svg>
           <span>Build &amp; Flash</span>
         </button>
@@ -631,7 +631,7 @@
                   </div>
                 </div>
 
-                <p id="board-hover-info">Hover any component or pin to inspect · Pinch to zoom</p>
+                <p id="board-hover-info">Hover any part or pin to inspect · Pinch to zoom</p>
               </figure>
             </div>
 
@@ -648,7 +648,7 @@
                     <button type="button" data-zoom="+" title="Zoom in">+</button>
                   </div>
                 </div>
-                <p id="package-hover-info">QFP package pinout (pin 1 top-left, counter-clockwise) · Hover any pin · Pinch to zoom</p>
+                <p id="package-hover-info">Chip package pinout (pin 1 top-left, counter-clockwise) · Hover any pin · Pinch to zoom</p>
               </figure>
             </div>
 
@@ -667,7 +667,7 @@
                     <button type="button" data-zoom="+" title="Zoom in">+</button>
                   </div>
                 </div>
-                <p id="floorplan-info">Synthesize a design to view placed logic tiles, BRAM/IO blocks, and the icetime critical path · Pinch to zoom</p>
+                <p id="floorplan-info">Click Synthesize to see where your logic lands on the chip and trace the slowest path · Pinch to zoom</p>
               </figure>
             </div>
 
@@ -684,7 +684,7 @@
                     <button type="button" data-zoom="+" title="Zoom in">+</button>
                   </div>
                 </div>
-                <p id="schematic-info">Click Synthesize to visualize your HDL as logic blocks, muxes, and registers · Pinch to zoom</p>
+                <p id="schematic-info">Click Synthesize to turn your code into a block diagram · Pinch to zoom</p>
               </figure>
             </div>
 
@@ -800,7 +800,7 @@
       <div class="modal-head">
         <div>
           <strong id="board-modal-title">Supported FPGA Boards</strong>
-          <div class="modal-sub">Choose your target FPGA development board. Pinouts, limits, and constraints update automatically.</div>
+          <div class="modal-sub">Pick your board. Pinouts, chip limits, and constraints update automatically.</div>
         </div>
         <button type="button" id="board-modal-close" class="icon-btn ghost" aria-label="Close">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
@@ -816,7 +816,7 @@
       <div class="modal-head">
         <div>
           <strong id="wave-signals-modal-title">Waveform Signals</strong>
-          <div class="modal-sub">Add or remove signals captured in the latest simulation.</div>
+          <div class="modal-sub">Pick which signals from your last simulation to show on the waveform.</div>
         </div>
         <button type="button" id="wave-signals-modal-close" class="icon-btn ghost" aria-label="Close">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
