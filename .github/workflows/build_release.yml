@@ -59,6 +59,16 @@ jobs:
       - name: Sign and archive macOS build
         if: runner.os == 'macOS'
         run: |
+          APP_TC="dist/NandlandStudio.app/Contents/Frameworks/toolchain/darwin-arm64"
+          RES_TC="dist/NandlandStudio.app/Contents/Resources/toolchain/darwin-arm64"
+          if [ -d "toolchain/darwin-arm64/Frameworks" ] && [ -d "$APP_TC" ] && [ ! -L "$APP_TC" ]; then
+            rm -rf "$APP_TC/Frameworks"
+            ditto toolchain/darwin-arm64/Frameworks "$APP_TC/Frameworks"
+            if [ -e "$RES_TC/Frameworks" ] || [ -L "$RES_TC/Frameworks" ]; then
+              rm -rf "$RES_TC/Frameworks"
+              ln -s ../../../Frameworks/toolchain/darwin-arm64/Frameworks "$RES_TC/Frameworks"
+            fi
+          fi
           codesign --force --deep --sign - dist/NandlandStudio.app
           ditto -c -k --keepParent dist/NandlandStudio.app Nandland-Studio-macOS-AppleSilicon.zip
           hdiutil create -volname "Nandland Studio" -srcfolder dist/NandlandStudio.app -ov -format UDZO Nandland-Studio-macOS-arm64.dmg

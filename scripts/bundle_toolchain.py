@@ -175,16 +175,31 @@ def classify(name: str, target: str) -> str | None:
         stem = Path(filename).stem.lower()
         if lower.endswith(".dll"):
             return f"bin/{filename}"
-        if target.startswith("darwin") and lower.endswith(".dylib"):
+        if target.startswith("darwin") and (lower.endswith(".dylib") or stem.startswith("ghdl")):
             return f"bin/{filename}"
         if stem in BIN_TOOLS:
             return f"bin/{filename}"
         return None
     if target.startswith("darwin") and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
         stem = Path(filename).stem.lower()
-        if lower.endswith(".dylib") or stem in BIN_TOOLS or stem in DARWIN_LIBEXEC_EXTRA or lower in DARWIN_LIBEXEC_EXTRA:
+        if (
+            lower.endswith(".dylib")
+            or stem in BIN_TOOLS
+            or stem in DARWIN_LIBEXEC_EXTRA
+            or lower in DARWIN_LIBEXEC_EXTRA
+            or stem.startswith("ghdl")
+        ):
             return f"libexec/{filename}"
         return None
+    if target.startswith("darwin") and "Frameworks" in parts:
+        index = parts.index("Frameworks")
+        rel = parts[index:]
+        skip = {"headers", "privateheaders", "_codesignature"}
+        if any(part.lower() in skip for part in rel):
+            return None
+        if lower.endswith((".h", ".hpp", ".prl", ".a")):
+            return None
+        return "/".join(rel)
     if target.startswith("darwin") and "lib" in parts and lower.endswith(".dylib"):
         index = parts.index("lib")
         return "/".join(parts[index:])
@@ -249,7 +264,7 @@ def _apply_mode(path: Path, member: tarfile.TarInfo, relative: str) -> None:
 def extract_tgz(archive: Path, dest: Path, target: str) -> None:
     log(f"extract {archive.name}")
     dest.mkdir(parents=True, exist_ok=True)
-    symlinks: list[tuple[str, str, str]] = []
+    symlinks: list[tuple[str, str, str, bool]] = []
     written = 0
     last = time.monotonic()
     with tarfile.open(archive, "r:gz") as tar:
@@ -258,7 +273,7 @@ def extract_tgz(archive: Path, dest: Path, target: str) -> None:
             if relative is None:
                 continue
             if member.issym() or member.islnk():
-                symlinks.append((relative, member.linkname, member.name))
+                symlinks.append((relative, member.linkname, member.name, member.issym()))
                 continue
             if not member.isfile():
                 continue
@@ -286,17 +301,35 @@ def _norm_tar_path(name: str) -> str:
     return os.path.normpath(name.replace("\\", "/")).replace("\\", "/")
 
 
-def _materialize_symlinks(tar: tarfile.TarFile, dest: Path, symlinks: list[tuple[str, str, str]], target: str) -> None:
+def _materialize_symlinks(
+    tar: tarfile.TarFile, dest: Path, symlinks: list[tuple[str, str, str, bool]], target: str
+) -> None:
     if not symlinks:
         return
     by_name = {_norm_tar_path(member.name): member for member in tar.getmembers()}
-    for relative, linkname, member_name in symlinks:
+    dest_resolved = dest.resolve()
+    for relative, linkname, member_name, is_sym in symlinks:
+        # Preserve native relative symlinks inside macOS .framework bundles (required by dyld & codesign).
+        if is_sym and target.startswith("darwin") and sys.platform != "win32" and relative.startswith("Frameworks/"):
+            if not linkname.startswith("/"):
+                link_path = dest_resolved / relative
+                resolved_target = (link_path.parent / linkname).resolve()
+                if link_path.parent.resolve().is_relative_to(dest_resolved) and resolved_target.is_relative_to(dest_resolved):
+                    link_path.parent.mkdir(parents=True, exist_ok=True)
+                    if link_path.exists() or link_path.is_symlink():
+                        link_path.unlink()
+                    os.symlink(linkname, link_path)
+                    continue
         cur_name = member_name
         cur_link = linkname
+        cur_is_sym = is_sym
         resolved: tarfile.TarInfo | None = None
         for _ in range(8):
-            parent = cur_name.rsplit("/", 1)[0] if "/" in cur_name else ""
-            target_name = cur_link if cur_link.startswith("/") else f"{parent}/{cur_link}"
+            if not cur_is_sym or cur_link.startswith("/"):
+                target_name = cur_link
+            else:
+                parent = cur_name.rsplit("/", 1)[0] if "/" in cur_name else ""
+                target_name = f"{parent}/{cur_link}"
             target_norm = _norm_tar_path(target_name)
             local = classify(target_norm, target)
             if local and (dest / local).exists():
@@ -312,6 +345,7 @@ def _materialize_symlinks(tar: tarfile.TarFile, dest: Path, symlinks: list[tuple
             if candidate.issym() or candidate.islnk():
                 cur_name = candidate.name
                 cur_link = candidate.linkname
+                cur_is_sym = candidate.issym()
                 continue
             break
         if resolved is None:

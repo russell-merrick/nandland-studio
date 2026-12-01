@@ -2849,40 +2849,42 @@ function timingCard(stats, timing) {
     : "";
   const delay = timing && typeof timing.delay_ns === "number" ? `Delay ${timing.delay_ns.toFixed(2)} ns` : "";
   const levels = timing && typeof timing.logic_levels === "number" ? `${timing.logic_levels} levels` : "";
-  const src = timing && timing.source ? `(${timing.source})` : "";
+  const src = timing && timing.source ? timing.source : "";
   const metaParts = [slack, delay, levels, src].filter(Boolean).join(" · ");
 
   let pathHtml = "";
   if (timing && ((timing.path_nets && timing.path_nets.length) || timing.start_net)) {
-    const summary = timing.start_net && timing.end_net
-      ? `Critical path: ${escapeHtml(timing.start_net)} → ${escapeHtml(timing.end_net)}`
-      : "Critical path details";
+    const heading = timing.start_net && timing.end_net
+      ? `Longest path: ${escapeHtml(timing.start_net)} → ${escapeHtml(timing.end_net)}`
+      : "Longest path";
     const rows = (timing.path_nets || [])
       .map(
         (hop) =>
           `<div><span>${escapeHtml(hop.net)}</span><span class="ns">${hop.start_ns.toFixed(2)}..${hop.end_ns.toFixed(2)} ns</span></div>`,
       )
       .join("");
-    pathHtml = `<details class="timing-details"><summary>${summary}</summary><div class="timing-path">${rows || "<div>No resolvable net hops.</div>"}</div></details>`;
+    pathHtml = `<div class="timing-path-head">${heading}</div><div class="timing-path">${rows || "<div>No resolvable net hops.</div>"}</div>`;
   }
 
-  // Scale gauge so target frequency sits at 35% of the bar width, showing margin clearly
-  const gaugeMax = target / 0.35;
-  const barPct = fmax == null ? 0 : Math.max(4, Math.min(100, (fmax / gaugeMax) * 100));
-  const barTone = meets === false ? "bad" : "";
+  const hasDetails = Boolean(metaParts || pathHtml);
+  const valHtml = fmax == null ? "—" : `${fmax.toFixed(1)}<span> MHz</span>`;
 
-  return `<div class="card wide">
-    <div class="k">
-      <div class="k-left"><span>Timing Closure</span>${delta}</div>
-      <button type="button" class="help" aria-expanded="false" aria-label="About Timing Closure" data-help="Timing Closure">?</button>
+  return `<div class="card wide timing-card">
+    <div class="timing-main">
+      <div class="timing-left">
+        <span class="timing-label">Timing</span>
+        <span class="timing-val">${valHtml}</span>
+        ${pill}${delta}
+      </div>
+      <div class="timing-right">
+        ${hasDetails ? `<button type="button" class="timing-more" aria-expanded="false">Details</button>` : ""}
+        <button type="button" class="help" aria-expanded="false" aria-label="About Timing Closure" data-help="Timing Closure">?</button>
+      </div>
     </div>
-    <div class="timing-row">
-      <div class="v">${fmax == null ? "—" : fmax.toFixed(1)}<span> MHz</span></div>
-      ${pill}
-    </div>
-    ${metaParts ? `<div class="timing-meta">${escapeHtml(metaParts)}</div>` : ""}
-    <div class="bar ${barTone}" style="margin-top:5px"><i class="bar-target" style="left:35%" title="Target ${target} MHz"></i><span style="width:${barPct}%"></span></div>
-    ${pathHtml}
+    ${hasDetails ? `<div class="timing-drawer" hidden>
+      ${metaParts ? `<div class="timing-meta">${escapeHtml(metaParts)}</div>` : ""}
+      ${pathHtml}
+    </div>` : ""}
   </div>`;
 }
 
@@ -4747,6 +4749,16 @@ cardsEl.addEventListener("focusout", (event) => {
   const to = event.relatedTarget;
   if (to && document.getElementById("card-help").contains(to)) return;
   scheduleHideCardHelp();
+});
+cardsEl.addEventListener("click", (event) => {
+  const button = event.target.closest(".timing-more");
+  if (!button) return;
+  const drawer = button.closest(".timing-card")?.querySelector(".timing-drawer");
+  if (!drawer) return;
+  const open = drawer.hidden;
+  drawer.hidden = !open;
+  button.setAttribute("aria-expanded", open ? "true" : "false");
+  button.textContent = open ? "Hide" : "Details";
 });
 const cardHelpPop = document.getElementById("card-help");
 cardHelpPop.addEventListener("mouseenter", cancelHideCardHelp);
