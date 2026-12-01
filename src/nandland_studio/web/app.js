@@ -4926,6 +4926,10 @@ document.getElementById("btn-board-picker").onclick = openBoardModal;
 
 document.getElementById("project-select").onchange = (e) => loadProject(e.target.value);
 document.getElementById("btn-new-project").onclick = createProject;
+document.getElementById("btn-open-project-folder").onclick = async () => {
+  const body = await post({ action: "open_folder" });
+  if (!body.ok) showToast(body.detail || "Could not open project folder");
+};
 document.getElementById("btn-del-project").onclick = deleteProject;
 document.getElementById("btn-new-file").onclick = createNewFile;
 document.getElementById("btn-tab-new").onclick = createNewFile;

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import secrets
 import shutil
+import subprocess
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -217,6 +220,7 @@ class ProjectRequest(BaseModel):
         "projects",
         "create_project",
         "delete_project",
+        "open_folder",
         "meta",
     ]
     project: str = "default"
@@ -609,6 +613,19 @@ def project_files(body: ProjectRequest) -> dict:
             raise HTTPException(status_code=404, detail="Project not found")
         shutil.rmtree(folder)
         return {"ok": True, "project": "default", "projects": _list_projects()}
+
+    if body.action == "open_folder":
+        folder = project_dir(proj)
+        try:
+            if sys.platform == "win32":
+                os.startfile(str(folder))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(folder)])
+            else:
+                subprocess.Popen(["xdg-open", str(folder)])
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}") from exc
+        return {"ok": True, "path": str(folder)}
 
     if body.action == "templates":
         return {"templates": _templates()}
