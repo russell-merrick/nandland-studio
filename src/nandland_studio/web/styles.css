@@ -2090,6 +2090,50 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   color: var(--muted);
 }
 
+/* Auto-update pill & About modal update row */
+.update-pill {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--amber) 55%, var(--line));
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--amber);
+  font-size: 0.71875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.update-pill:hover {
+  background: color-mix(in srgb, var(--amber) 24%, transparent);
+}
+.update-pill[hidden] { display: none; }
+
+.about-modal-foot {
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.about-update-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.about-update-status {
+  font-family: var(--mono);
+  font-size: 0.71875rem;
+  color: var(--muted);
+}
+.about-update-status.has-update {
+  color: var(--amber);
+  font-weight: 600;
+}
+.about-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
 /* Toast */
 .toast {
   position: fixed;

@@ -5245,6 +5245,123 @@ editor.on("cursorActivity", () => {
   updateBracketMatch();
 });
 
+/* ---------- Auto-Update ---------- */
+
+let latestUpdateInfo = null;
+
+function renderUpdateStatus(info, checking = false) {
+  const pill = document.getElementById("btn-update");
+  const statusEl = document.getElementById("about-update-status");
+  const checkBtn = document.getElementById("btn-check-update");
+  const applyBtn = document.getElementById("btn-apply-update");
+  if (!pill || !statusEl || !checkBtn || !applyBtn) return;
+
+  if (checking) {
+    statusEl.textContent = "Checking for updates…";
+    statusEl.classList.remove("has-update");
+    checkBtn.disabled = true;
+    return;
+  }
+  checkBtn.disabled = false;
+
+  if (!info) {
+    statusEl.textContent = "";
+    pill.hidden = true;
+    applyBtn.hidden = true;
+    return;
+  }
+
+  if (!info.ok) {
+    statusEl.textContent = `v${info.current_version} (offline)`;
+    statusEl.classList.remove("has-update");
+    pill.hidden = true;
+    applyBtn.hidden = true;
+    return;
+  }
+
+  if (info.update_available) {
+    const label = `v${info.latest_version}`;
+    pill.textContent = `Update ${label}`;
+    pill.title = `Nandland Studio ${label} is available (installed: v${info.current_version})`;
+    pill.hidden = false;
+    statusEl.textContent = `v${info.current_version} → ${label} available`;
+    statusEl.classList.add("has-update");
+    applyBtn.textContent = info.can_auto_install ? `Install ${label}` : `Download ${label} ↗`;
+    applyBtn.hidden = false;
+    applyBtn.disabled = false;
+  } else {
+    pill.hidden = true;
+    statusEl.textContent = `v${info.current_version} · Up to date`;
+    statusEl.classList.remove("has-update");
+    applyBtn.hidden = true;
+  }
+}
+
+async function checkUpdates(force = false) {
+  if (force) renderUpdateStatus(latestUpdateInfo, true);
+  try {
+    const resp = await fetch(`/api/update/check${force ? "?force=1" : ""}`);
+    if (!resp.ok) throw new Error(resp.statusText);
+    latestUpdateInfo = await resp.json();
+    renderUpdateStatus(latestUpdateInfo, false);
+    if (force && latestUpdateInfo.ok) {
+      showToast(
+        latestUpdateInfo.update_available
+          ? `Update v${latestUpdateInfo.latest_version} available.`
+          : `You're up to date (v${latestUpdateInfo.current_version}).`,
+      );
+    }
+  } catch (_err) {
+    if (force) {
+      renderUpdateStatus(
+        { ok: false, current_version: latestUpdateInfo?.current_version || "0.1.0" },
+        false,
+      );
+      showToast("Could not check for updates.");
+    }
+  }
+}
+
+async function applyUpdate() {
+  if (!latestUpdateInfo || !latestUpdateInfo.update_available) return;
+  if (!latestUpdateInfo.can_auto_install) {
+    const targetUrl = latestUpdateInfo.asset_url || latestUpdateInfo.release_url;
+    if (targetUrl) window.open(targetUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const applyBtn = document.getElementById("btn-apply-update");
+  const statusEl = document.getElementById("about-update-status");
+  if (applyBtn) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = "Downloading…";
+  }
+  if (statusEl) statusEl.textContent = "Downloading & launching installer…";
+  showToast(`Downloading Nandland Studio v${latestUpdateInfo.latest_version}…`);
+  try {
+    const res = await apiPost("/api/update/apply", {});
+    if (res.installing) {
+      if (statusEl) statusEl.textContent = "Installing update — Studio will restart shortly…";
+      showToast("Installing update… Studio will restart automatically.");
+    } else if (res.asset_url || res.release_url) {
+      window.open(res.asset_url || res.release_url, "_blank", "noopener,noreferrer");
+      if (applyBtn) {
+        applyBtn.disabled = false;
+        applyBtn.textContent = `Download v${latestUpdateInfo.latest_version} ↗`;
+      }
+    }
+  } catch (err) {
+    showToast(`Update failed: ${err.message || err}`);
+    renderUpdateStatus(latestUpdateInfo, false);
+  }
+}
+
+document.getElementById("btn-update").addEventListener("click", () => {
+  const btnHelp = document.getElementById("btn-help");
+  if (btnHelp) btnHelp.click();
+});
+document.getElementById("btn-check-update").addEventListener("click", () => checkUpdates(true));
+document.getElementById("btn-apply-update").addEventListener("click", () => applyUpdate());
+
 /* ---------- Boot ---------- */
 
 applyTheme(document.documentElement.dataset.theme || "dark");
@@ -5263,6 +5380,7 @@ renderStats(null, null);
 connect();
 refreshBoardFallback();
 setInterval(refreshBoardFallback, 4000);
+setTimeout(() => checkUpdates(false), 2000);
 
 (async function init() {
   try {

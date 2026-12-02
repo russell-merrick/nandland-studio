@@ -49,6 +49,7 @@ from nandland_studio.toolchain.pcf_filter import (
     unmapped_ports,
 )
 from nandland_studio.toolchain.runner import build_project, simulate_project
+from nandland_studio.updater import check_for_update, download_and_launch_installer
 
 _NAME = re.compile(r"^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl)$")
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
@@ -507,6 +508,42 @@ async def board() -> dict:
     if board_monitor.flashing:
         return dict(board_monitor.state)
     return await board_monitor.poll_once(broadcast_if_changed=False)
+
+
+@app.get("/api/update/check")
+async def update_check(force: bool = False) -> dict:
+    return await asyncio.to_thread(check_for_update, force=force)
+
+
+@app.post("/api/update/apply")
+async def update_apply() -> dict:
+    if build_lock.locked():
+        raise HTTPException(status_code=409, detail="Wait for the active build or flash to finish before updating.")
+    info = await asyncio.to_thread(check_for_update, force=True)
+    if not info.get("ok"):
+        raise HTTPException(status_code=502, detail=info.get("error") or "Could not reach GitHub Releases.")
+    if not info.get("update_available"):
+        return {"ok": True, "installing": False, "up_to_date": True, "version": info.get("current_version")}
+    if not info.get("can_auto_install"):
+        return {
+            "ok": True,
+            "installing": False,
+            "release_url": info.get("release_url"),
+            "asset_url": info.get("asset_url"),
+            "version": info.get("latest_version"),
+        }
+    try:
+        await asyncio.to_thread(
+            download_and_launch_installer,
+            str(info["asset_url"]),
+            str(info["asset_name"]),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Update failed: {exc}") from exc
+
+    loop = asyncio.get_running_loop()
+    loop.call_later(0.6, os._exit, 0)
+    return {"ok": True, "installing": True, "version": info.get("latest_version")}
 
 
 def _pinout_groups(profile: BoardProfile, pullups: set[str] | None = None) -> list[dict]:
