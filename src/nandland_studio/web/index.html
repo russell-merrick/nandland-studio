@@ -736,10 +736,10 @@
           <div id="uart" class="uart-view"></div>
           <form id="uart-form">
             <select id="uart-eol" aria-label="Line ending">
-              <option value="lf" selected>LF (\n)</option>
+              <option value="none" selected>None</option>
+              <option value="lf">LF (\n)</option>
               <option value="crlf">CRLF (\r\n)</option>
               <option value="cr">CR (\r)</option>
-              <option value="none">None</option>
             </select>
             <label class="chk"><input id="uart-send-hex" type="checkbox"><span>Hex</span></label>
             <input id="uart-input" autocomplete="off" spellcheck="false" placeholder="Send to UART (e.g. hello or 55 AA in Hex)">

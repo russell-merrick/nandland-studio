@@ -618,7 +618,7 @@ def project_files(body: ProjectRequest) -> dict:
         folder = project_dir(proj)
         try:
             if sys.platform == "win32":
-                os.startfile(str(folder))  # type: ignore[attr-defined]
+                subprocess.Popen(["explorer.exe", str(folder)])
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", str(folder)])
             else:

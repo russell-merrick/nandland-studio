@@ -3074,11 +3074,13 @@ function showCardHelp(button) {
 function setUtilizationOpen(open, isBuilding = false) {
   const panel = document.getElementById("util-panel");
   const btn = document.getElementById("btn-util");
+  const label = document.getElementById("btn-util-label");
   const heading = document.getElementById("util-heading");
   panel.hidden = !open;
   panel.classList.toggle("building", Boolean(isBuilding));
   if (open || lastStats) btn.hidden = false;
   btn.setAttribute("aria-expanded", open ? "true" : "false");
+  label.textContent = open ? "Hide utilization" : "Show utilization";
   heading.textContent = isBuilding ? "Utilization & Timing · Building…" : "Utilization & Timing";
   if (!open) hideCardHelp();
   editor.refresh();
@@ -3091,7 +3093,8 @@ function resetUtilizationHidden() {
   const btn = document.getElementById("btn-util");
   btn.hidden = true;
   btn.setAttribute("aria-expanded", "false");
-  document.getElementById("btn-util-label").textContent = "Utilization";
+  btn.title = "";
+  document.getElementById("btn-util-label").textContent = "Show utilization";
   document.getElementById("util-dot").className = "util-dot";
   hideCardHelp();
 }
@@ -3100,9 +3103,11 @@ function updateUtilSummary(stats, timing, isBuilding = false) {
   const btn = document.getElementById("btn-util");
   const label = document.getElementById("btn-util-label");
   const dot = document.getElementById("util-dot");
+  const isOpen = !document.getElementById("util-panel").hidden;
   if (isBuilding) {
     btn.hidden = false;
-    label.textContent = "Building…";
+    label.textContent = isOpen ? "Hide utilization" : "Show utilization";
+    btn.title = "Building…";
     dot.className = "util-dot";
     return;
   }
@@ -3116,7 +3121,8 @@ function updateUtilSummary(stats, timing, isBuilding = false) {
   const meets = timing ? Boolean(timing.meets_timing) : fmax != null ? fmax >= currentLimits().fmax_target_mhz : null;
   const parts = [`${stats.lut4_used} LUT`];
   if (fmax != null) parts.push(`${fmax.toFixed(1)} MHz`);
-  label.textContent = parts.join(" · ");
+  label.textContent = isOpen ? "Hide utilization" : "Show utilization";
+  btn.title = parts.join(" · ");
   dot.className = meets === true ? "util-dot pass" : meets === false ? "util-dot fail" : "util-dot";
 }
 
@@ -4929,6 +4935,7 @@ document.getElementById("btn-new-project").onclick = createProject;
 document.getElementById("btn-open-project-folder").onclick = async () => {
   const body = await post({ action: "open_folder" });
   if (!body.ok) showToast(body.detail || "Could not open project folder");
+  else if (body.path) showToast(`Opened ${body.path}`);
 };
 document.getElementById("btn-del-project").onclick = deleteProject;
 document.getElementById("btn-new-file").onclick = createNewFile;
