@@ -10,7 +10,7 @@ import ctypes
 import sys
 import threading
 import time
-from ctypes import byref, c_ulong, c_void_p
+from ctypes import byref, c_long, c_ulong, c_void_p
 
 from nandland_studio.flasher.spi_flash import FlashError
 
@@ -100,6 +100,9 @@ def _bind(lib) -> None:
     lib.FT_Read.restype = c_ulong
     lib.FT_GetQueueStatus.argtypes = [c_void_p, ulong_p]
     lib.FT_GetQueueStatus.restype = c_ulong
+    if hasattr(lib, "FT_GetComPortNumber"):
+        lib.FT_GetComPortNumber.argtypes = [c_void_p, ctypes.POINTER(c_long)]
+        lib.FT_GetComPortNumber.restype = c_ulong
 
 
 def _text(raw: bytes) -> str:
@@ -118,6 +121,53 @@ def _is_channel_a(node: _DeviceNode) -> bool:
     if serial.endswith("A") or desc.endswith(" A"):
         return True
     return desc.endswith("A") and not desc.endswith("B")
+
+
+def _is_channel_b(node: _DeviceNode) -> bool:
+    serial = _text(node.SerialNumber)
+    desc = _text(node.Description)
+    if node.ID not in (0, FT2232H_ID) and (node.ID & 0xFFFF) not in (0, 0x6010):
+        return False
+    if node.Type not in (0, FT_DEVICE_2232H):
+        return False
+    if serial.endswith("A") or desc.endswith(" A"):
+        return False
+    return serial.endswith("B") or desc.endswith(" B") or desc.endswith("B")
+
+
+def find_channel_b_com_port() -> str | None:
+    """Return the Windows COM port (e.g. 'COM3') for FT2232H Channel B via ftd2xx."""
+    with _D2XX_LOCK:
+        try:
+            lib = load_d2xx()
+        except D2xxUnavailable:
+            return None
+        if not hasattr(lib, "FT_GetComPortNumber"):
+            return None
+        count = c_ulong()
+        if lib.FT_CreateDeviceInfoList(byref(count)) != 0 or count.value == 0:
+            return None
+        nodes = (_DeviceNode * count.value)()
+        if lib.FT_GetDeviceInfoList(nodes, byref(count)) != 0:
+            return None
+        chosen = next((node for node in nodes if _is_channel_b(node)), None)
+        if chosen is None:
+            return None
+        handle = c_void_p()
+        serial = _text(chosen.SerialNumber).encode("ascii", "ignore")
+        desc = _text(chosen.Description).encode("ascii", "ignore")
+        status = lib.FT_OpenEx(serial, FT_OPEN_BY_SERIAL_NUMBER, byref(handle)) if serial else 1
+        if status != 0:
+            status = lib.FT_OpenEx(desc, FT_OPEN_BY_DESCRIPTION, byref(handle))
+        if status != 0 or not handle.value:
+            return None
+        try:
+            com_num = c_long(-1)
+            if lib.FT_GetComPortNumber(handle, byref(com_num)) == 0 and com_num.value > 0:
+                return f"COM{com_num.value}"
+            return None
+        finally:
+            lib.FT_Close(handle)
 
 
 def describe_channel_a() -> str | None:

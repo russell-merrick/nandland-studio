@@ -887,7 +887,7 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   min-height: 0;
   flex-shrink: 0;
 }
-.right.pinout-open .resources { height: 52%; min-height: 200px; max-height: 78%; }
+.right.pinout-open .resources { height: auto; max-height: 62%; }
 
 @keyframes util-pop {
   from { opacity: 0; transform: translateY(-6px); }
@@ -1138,7 +1138,7 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 .sim-play-bar select { width: auto; padding: 0.125rem 1.25rem 0.125rem 0.375rem; font-size: 0.6875rem; }
 
 .board-fig {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   background: var(--board-bg);
   border: 1px solid var(--line);
   border-radius: 8px;

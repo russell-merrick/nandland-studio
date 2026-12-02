@@ -12,6 +12,18 @@ BAUD_RATES = (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
 
 def find_uart_port() -> str | None:
     """Return the COM/tty for Channel B. Channel A is left for MPSSE."""
+    import sys
+
+    if sys.platform == "win32":
+        from nandland_studio.flasher.d2xx_mpsse import find_channel_b_com_port
+
+        try:
+            com = find_channel_b_com_port()
+            if com:
+                return com
+        except Exception:
+            pass
+
     from serial.tools import list_ports
 
     for port in list_ports.comports():
