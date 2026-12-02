@@ -660,6 +660,7 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
 }
 .lang-tag.v { background: color-mix(in srgb, var(--blue) 20%, transparent); color: var(--blue); }
 .lang-tag.vhd { background: color-mix(in srgb, var(--purple) 22%, transparent); color: var(--purple); }
+.lang-tag.pcf { background: color-mix(in srgb, var(--amber) 20%, transparent); color: var(--amber); }
 .dirty-dot { color: var(--amber); font-weight: 700; margin-right: 2px; }
 
 #file-list li .file-actions { display: none; gap: 2px; }

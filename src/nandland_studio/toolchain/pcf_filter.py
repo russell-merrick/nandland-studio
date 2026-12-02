@@ -31,6 +31,10 @@ def strip_comments(source: str, kind: str) -> str:
     return pattern.sub(_replace, source)
 
 
+def is_pcf_name(filename: str) -> bool:
+    return filename.lower().endswith(".pcf")
+
+
 def language_of(filename: str) -> str:
     lowered = filename.lower()
     if lowered.endswith((".vhd", ".vhdl")):
@@ -143,17 +147,40 @@ def design_ports(sources: list[tuple[str, str]], top: str | None = None) -> set[
     return names
 
 
-def master_pins(pcf_text: str) -> list[tuple[str, str]]:
-    pins: list[tuple[str, str]] = []
+_SET_IO_RE = re.compile(
+    r"^\s*set_io\s+((?:-\S+(?:\s+(?:yes|no|1|0))?\s+)*)([A-Za-z_][\w\[\]]*)\s+([A-Za-z0-9]+)\s*(?:#.*)?$"
+)
+
+
+def _parse_set_io_entries(pcf_text: str) -> list[tuple[str, str, bool]]:
+    """Return (port_name, pin, has_pullup) tuples from set_io lines in a PCF."""
+    entries: list[tuple[str, str, bool]] = []
     for line in pcf_text.splitlines():
-        match = re.match(r"\s*set_io\s+(?:-\S+\s+)*([A-Za-z_]\w*)\s+(\d+)\s*$", line)
+        match = _SET_IO_RE.match(line)
         if match:
-            pins.append((match.group(1), match.group(2)))
-    return pins
+            flags = (match.group(1) or "").lower()
+            has_pullup = bool(re.search(r"-pullup\s+(?:yes|1)\b", flags))
+            entries.append((match.group(2), match.group(3), has_pullup))
+    return entries
+
+
+def master_pins(pcf_text: str) -> list[tuple[str, str]]:
+    return [(name, pin) for name, pin, _pullup in _parse_set_io_entries(pcf_text)]
+
+
+def _extra_directives(pcf_text: str) -> list[str]:
+    """Preserve non-set_io directives (e.g. set_frequency) from a custom PCF."""
+    extras: list[str] = []
+    for line in pcf_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("set_io"):
+            continue
+        extras.append(stripped)
+    return extras
 
 
 def unmapped_ports(sources: list[tuple[str, str]], pcf_text: str, top: str | None = None) -> list[str]:
-    """Return top-level design ports that do not match any Go Board master pin."""
+    """Return top-level design ports that do not match any master/custom PCF pin."""
     known = {name.lower() for name, _pin in master_pins(pcf_text)}
     declared = design_ports(sources, top=top)
     return sorted(port for port in declared if port.lower() not in known)
@@ -166,10 +193,11 @@ def render_constraints(
     include_unused: bool = True,
     pullups: set[str] | None = None,
 ) -> str:
-    """Emit Go Board pin constraints.
+    """Emit pin constraints for nextpnr-ice40 or icetime.
 
-    When include_unused is True (for nextpnr-ice40), unused pins get -nowarn and
-    optional -pullup yes flags are emitted. When False (for icetime), only active
+    When include_unused is True (for nextpnr-ice40), unused pins get -nowarn,
+    optional -pullup yes flags are emitted, and non-set_io directives (such as
+    set_frequency) are preserved. When False (for icetime), only active
     2-argument ``set_io <port> <pin>`` lines are emitted because icetime asserts
     ``args.size() == 2``.
     """
@@ -180,7 +208,7 @@ def render_constraints(
 
     if include_unused:
         lines = [
-            "# Active constraints for the Nandland Go Board (iCE40HX1K-VQ100).",
+            "# Active pin constraints for nextpnr-ice40.",
             "# Pins that are not ports of this design are kept with -nowarn so nextpnr stays quiet.",
         ]
     else:
@@ -188,17 +216,24 @@ def render_constraints(
             "# Active pin constraints for icetime (strictly 2-argument set_io lines).",
         ]
 
-    for master_name, pin in master_pins(pcf_text):
+    for master_name, pin, pcf_pullup in _parse_set_io_entries(pcf_text):
         lower = master_name.lower()
         user = spelling.get(lower)
         if user is None:
             if include_unused:
                 lines.append(f"set_io -nowarn {master_name} {pin}")
         else:
-            if include_unused and lower in pullup_set:
+            if include_unused and (pcf_pullup or lower in pullup_set):
                 lines.append(f"set_io -pullup yes {user} {pin}")
             else:
                 lines.append(f"set_io {user} {pin}")
+
+    if include_unused:
+        extras = _extra_directives(pcf_text)
+        if extras:
+            lines.append("# Additional PCF directives")
+            lines.extend(extras)
+
     lines.append("")
     return "\n".join(lines)
 

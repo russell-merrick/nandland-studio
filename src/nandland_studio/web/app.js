@@ -1839,8 +1839,18 @@ function setHwView(view) {
 
 /* ---------- Editor ergonomics & tab bar ---------- */
 
+function isPcfFile(name) {
+  return /\.pcf$/i.test(name || "");
+}
+
 function modeFor(name) {
+  if (isPcfFile(name)) return null;
   return /\.vhdl?$/i.test(name || "") ? "vhdl" : "verilog";
+}
+
+function fileBadgeInfo(name) {
+  if (isPcfFile(name)) return { cls: "pcf", text: "PCF" };
+  return modeFor(name) === "vhdl" ? { cls: "vhd", text: "VHD" } : { cls: "v", text: "V" };
 }
 
 function isDirty(name) {
@@ -1866,7 +1876,7 @@ function updateStatusBar() {
     langEl.textContent = "—";
   } else {
     fileEl.textContent = (isDirty(active) ? "● " : "") + active;
-    langEl.textContent = modeFor(active) === "vhdl" ? "VHDL-2008" : "Verilog";
+    langEl.textContent = isPcfFile(active) ? "PCF" : (modeFor(active) === "vhdl" ? "VHDL-2008" : "Verilog");
   }
   const pos = editor.getCursor();
   curEl.textContent = `Ln ${pos.line + 1}, Col ${pos.ch + 1}`;
@@ -2100,10 +2110,10 @@ function renderEditorTabs() {
       closeTab(name);
     });
 
-    const isVhdl = modeFor(name) === "vhdl";
+    const info = fileBadgeInfo(name);
     const badge = document.createElement("span");
-    badge.className = `lang-tag ${isVhdl ? "vhd" : "v"}`;
-    badge.textContent = isVhdl ? "VHD" : "V";
+    badge.className = `lang-tag ${info.cls}`;
+    badge.textContent = info.text;
     tab.appendChild(badge);
 
     if (isDirty(name)) {
@@ -2153,10 +2163,10 @@ function renderFiles() {
     item.className = name === active ? "active" : "";
     item.dataset.file = name;
 
-    const isVhdl = modeFor(name) === "vhdl";
+    const info = fileBadgeInfo(name);
     const badge = document.createElement("span");
-    badge.className = `lang-tag ${isVhdl ? "vhd" : "v"}`;
-    badge.textContent = isVhdl ? "VHD" : "V";
+    badge.className = `lang-tag ${info.cls}`;
+    badge.textContent = info.text;
     item.appendChild(badge);
 
     const label = document.createElement("span");
@@ -2248,8 +2258,8 @@ function showMenu(x, y, items) {
 async function createNewFile() {
   const defaultExt = active && modeFor(active) === "vhdl" ? ".vhd" : ".v";
   const name = await openPromptModal({
-    title: "Create New HDL File",
-    message: "Choose a Verilog (.v / .sv) or VHDL-2008 (.vhd) filename.",
+    title: "Create New File",
+    message: "Choose a Verilog (.v / .sv), VHDL-2008 (.vhd), or constraints (.pcf) filename.",
     defaultValue: `design${defaultExt}`,
     placeholder: "counter.v",
     confirmText: "Create File",
@@ -2257,14 +2267,15 @@ async function createNewFile() {
       { label: "Verilog (.v)", ext: ".v" },
       { label: "SystemVerilog (.sv)", ext: ".sv" },
       { label: "VHDL-2008 (.vhd)", ext: ".vhd" },
+      { label: "Constraints (.pcf)", ext: ".pcf" },
     ],
     validate: (val) =>
-      /^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl)$/.test(val)
+      /^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl|pcf)$/.test(val)
         ? null
-        : "Use a valid identifier ending in .v, .sv, .vhd, or .vhdl.",
+        : "Use a valid identifier ending in .v, .sv, .vhd, .vhdl, or .pcf.",
   });
   if (!name) return;
-  const body = await post({ action: "new", name });
+  const body = await post({ action: "new", name, board: activeBoard?.id });
   if (!body.ok) {
     showToast(body.detail || `Could not create ${name}`);
     return;
@@ -2274,6 +2285,26 @@ async function createNewFile() {
   setActive(body.name);
   await refreshPinout();
   appendLog(`Created ${body.name}`);
+}
+
+async function editProjectPcf() {
+  const existing = [...files.keys()].find((name) => isPcfFile(name));
+  if (existing) {
+    setActive(existing);
+    return;
+  }
+  const name = "constraints.pcf";
+  const body = await post({ action: "new", name, board: activeBoard?.id });
+  if (!body.ok) {
+    showToast(body.detail || `Could not create ${name}`);
+    return;
+  }
+  files.set(body.name, body.content);
+  savedContent.set(body.name, body.content);
+  setActive(body.name);
+  await refreshPinout();
+  appendLog(`Created ${body.name} from board master constraints.`);
+  showToast(`Created ${body.name} — edit pin names or delete to revert.`);
 }
 
 function renameFile(oldName) {
@@ -2314,8 +2345,8 @@ function renameFile(oldName) {
       cancel();
       return;
     }
-    if (!/^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl)$/.test(next)) {
-      showToast("Filename must end in .v, .sv, .vhd, or .vhdl");
+    if (!/^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl|pcf)$/.test(next)) {
+      showToast("Filename must end in .v, .sv, .vhd, .vhdl, or .pcf");
       if (cancelIfInvalid) {
         cancel();
       } else {
@@ -2659,7 +2690,7 @@ function renderTemplateModalList() {
 
 function useTemplate() {
   if (busy || !availableTemplates.length) return;
-  const preferred = active ? modeFor(active) : templateModalLang;
+  const preferred = (active && modeFor(active)) || templateModalLang;
   setTemplateModalLang(preferred);
   document.getElementById("template-modal-backdrop").hidden = false;
 }
@@ -2671,7 +2702,7 @@ async function loadTemplateById(id) {
   let mode = "replace";
   if (files.size > 0) {
     const templateLang = chosen.language;
-    const existingLangs = new Set([...files.keys()].map(modeFor));
+    const existingLangs = new Set([...files.keys()].map(modeFor).filter(Boolean));
     const conflict = templateLang && [...existingLangs].some((l) => l !== templateLang);
     const isMulti = (chosen.files || []).length > 1;
     const choices = [
@@ -4939,6 +4970,7 @@ document.getElementById("btn-open-project-folder").onclick = async () => {
 };
 document.getElementById("btn-del-project").onclick = deleteProject;
 document.getElementById("btn-new-file").onclick = createNewFile;
+document.getElementById("btn-edit-pcf").onclick = editProjectPcf;
 document.getElementById("btn-tab-new").onclick = createNewFile;
 document.getElementById("btn-upload-file").onclick = () => document.getElementById("add-file").click();
 document.getElementById("btn-save-file").onclick = saveActive;
@@ -4985,22 +5017,6 @@ document.getElementById("btn-zoom-reset").onclick = () => applyZoom(100, true);
 document.getElementById("opt-baud").onchange = (e) => applyBaud(e.target.value);
 document.getElementById("opt-sim-stop").onchange = (e) => storeSet(SIM_STOP_KEY, e.target.value);
 document.getElementById("btn-erase").onclick = eraseFlash;
-document.getElementById("btn-shutdown").onclick = async () => {
-  setSettingsOpen(false);
-  const ok = await openConfirmModal({
-    title: "Stop Background Server?",
-    message: "This stops the local Nandland Studio server. Open the Desktop shortcut anytime to start it back up.",
-    confirmText: "Stop Server",
-    danger: true,
-  });
-  if (!ok) return;
-  try {
-    await apiPost("/api/shutdown", {});
-    showToast("Studio server stopped. You can close this window.");
-  } catch (_err) {
-    showToast("Studio server stopped.");
-  }
-};
 document.getElementById("btn-settings").onclick = (event) => {
   event.stopPropagation();
   setSettingsOpen(document.getElementById("settings").hidden);

@@ -110,3 +110,24 @@ def test_master_pcf_matches_the_go_board():
     assert pins["io_PMOD_1"] == "65"
     assert pins["io_PMOD_10"] == "81"
     assert len(pins) == 44
+
+
+def test_custom_pcf_preserves_pullups_comments_and_directives():
+    custom = (
+        "# Custom board pins\n"
+        "set_io my_clk 15 # 25 MHz\n"
+        "set_io -pullup yes my_btn 53\n"
+        "set_io my_led 56\n"
+        "set_frequency my_clk 25\n"
+    )
+    assert dict(master_pins(custom)) == {"my_clk": "15", "my_btn": "53", "my_led": "56"}
+    rendered = render_constraints({"my_clk", "my_btn"}, custom)
+    lines = rendered.splitlines()
+    assert "set_io my_clk 15" in lines
+    assert "set_io -pullup yes my_btn 53" in lines
+    assert "set_io -nowarn my_led 56" in lines
+    assert "set_frequency my_clk 25" in lines
+
+    icetime = render_icetime_constraints({"my_clk", "my_btn"}, custom)
+    icetime_lines = [l for l in icetime.splitlines() if l.strip() and not l.startswith("#")]
+    assert icetime_lines == ["set_io my_clk 15", "set_io my_btn 53"]

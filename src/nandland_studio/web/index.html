@@ -113,10 +113,6 @@
               <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>
               <span>Erase SPI Flash</span>
             </button>
-            <button id="btn-shutdown" type="button" class="danger-outline btn-ico" style="margin-top:6px">
-              <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v6M4.8 4.2a5 5 0 1 0 6.4 0"/></svg>
-              <span>Stop Background Server</span>
-            </button>
           </div>
         </div>
       </div>
@@ -178,7 +174,7 @@
           </div>
         </div>
         <ul id="file-list"></ul>
-        <input id="add-file" type="file" accept=".v,.sv,.vhd,.vhdl" multiple hidden>
+        <input id="add-file" type="file" accept=".v,.sv,.vhd,.vhdl,.pcf" multiple hidden>
 
         <div id="top-wrap" class="top-wrap" hidden>
           <label class="panel-label" for="top-select">Top module</label>
@@ -186,6 +182,11 @@
             <option value="">Auto-detect</option>
           </select>
         </div>
+
+        <button id="btn-edit-pcf" type="button" class="btn-ico full-w" title="Edit or customize pin constraints (.pcf) for this project">
+          <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.2"/><path d="M6 1.5v2.5M10 1.5v2.5M6 12v2.5M10 12v2.5M1.5 6h2.5M1.5 10h2.5M12 6h2.5M12 10h2.5"/></svg>
+          <span>Constraints (.pcf)</span>
+        </button>
 
         <button id="btn-template" type="button" class="btn-ico full-w">
           <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v10H3V3zM6 6h4M6 9h4"/></svg>

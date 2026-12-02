@@ -42,6 +42,7 @@ from nandland_studio.toolchain.paths import (
 from nandland_studio.toolchain.pcf_filter import (
     design_ports,
     detect_top,
+    is_pcf_name,
     is_testbench_name,
     language_of,
     list_modules,
@@ -51,7 +52,7 @@ from nandland_studio.toolchain.pcf_filter import (
 from nandland_studio.toolchain.runner import build_project, simulate_project
 from nandland_studio.updater import check_for_update, download_and_launch_installer
 
-_NAME = re.compile(r"^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl)$")
+_NAME = re.compile(r"^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl|pcf)$")
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
 _PULLUP_PREFIXES = ("i_switch_", "io_pmod_", "i_uart_rx")
 _TEMPLATE_TITLES = {
@@ -546,8 +547,33 @@ async def update_apply() -> dict:
     return {"ok": True, "installing": True, "version": info.get("latest_version")}
 
 
-def _pinout_groups(profile: BoardProfile, pullups: set[str] | None = None) -> list[dict]:
-    text = profile.pcf_path().read_text(encoding="utf-8")
+def _project_pcf_text(
+    proj: str,
+    profile: BoardProfile,
+    files: list[tuple[str, str]] | None = None,
+) -> tuple[str, list[str]]:
+    """Return (pcf_text, custom_pcf_names). Uses project .pcf file(s) if present, else board master."""
+    if files is not None:
+        pcf_files = [(name, content) for name, content in files if is_pcf_name(name)]
+        if pcf_files:
+            return "\n".join(content for _n, content in pcf_files), [n for n, _c in pcf_files]
+    else:
+        root = project_dir(proj)
+        disk_pcfs = sorted(p for p in root.iterdir() if p.is_file() and is_pcf_name(p.name))
+        if disk_pcfs:
+            return (
+                "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in disk_pcfs),
+                [p.name for p in disk_pcfs],
+            )
+    return profile.pcf_path().read_text(encoding="utf-8"), []
+
+
+def _pinout_groups(
+    profile: BoardProfile,
+    pullups: set[str] | None = None,
+    pcf_text: str | None = None,
+) -> list[dict]:
+    text = pcf_text if pcf_text is not None else profile.pcf_path().read_text(encoding="utf-8")
     pullup_set = {p.lower() for p in (pullups or set())}
     groups: list[dict] = []
     current = {"name": "Pins", "pins": []}
@@ -559,15 +585,21 @@ def _pinout_groups(profile: BoardProfile, pullups: set[str] | None = None) -> li
                 groups.append(current)
             current = {"name": stripped.lstrip("#").strip(), "pins": []}
             continue
-        match = re.match(r"set_io\s+(\w+)\s+(\d+)", stripped)
-        if match and match.group(1) in known:
-            port = match.group(1)
+        match = re.match(
+            r"set_io\s+((?:-\S+(?:\s+(?:yes|no|1|0))?\s+)*)([A-Za-z_][\w\[\]]*)\s+([A-Za-z0-9]+)",
+            stripped,
+        )
+        if match and match.group(2) in known:
+            flags = (match.group(1) or "").lower()
+            port = match.group(2)
+            raw_pin = match.group(3)
             lower = port.lower()
+            pcf_pullup = bool(re.search(r"-pullup\s+(?:yes|1)\b", flags))
             current["pins"].append({
                 "port": port,
-                "pin": int(match.group(2)),
+                "pin": int(raw_pin) if raw_pin.isdigit() else raw_pin,
                 "used": False,
-                "pullup": lower in pullup_set,
+                "pullup": pcf_pullup or (lower in pullup_set),
                 "pullup_eligible": any(lower.startswith(pref) for pref in profile.pullup_prefixes),
             })
     if current["pins"]:
@@ -585,25 +617,30 @@ def _mark_used(groups: list[dict], files: list[tuple[str, str]], top: str | None
 
 @app.get("/api/pinout")
 def pinout(project: str = "default", board: str | None = None) -> dict:
-    meta = _load_meta(project)
+    proj = _resolve_project(project)
+    meta = _load_meta(proj)
     profile = _resolve_board(board or meta["board"])
+    pcf_text, custom_pcf = _project_pcf_text(proj, profile)
     return {
         "board": profile.to_dict(),
-        "groups": _pinout_groups(profile, set(meta["pullups"])),
+        "groups": _pinout_groups(profile, set(meta["pullups"]), pcf_text=pcf_text),
         "modules": [],
         "detected_top": None,
         "unmapped": [],
+        "custom_pcf": custom_pcf,
     }
 
 
 @app.post("/api/pinout")
 def pinout_for_design(body: PinoutRequest) -> dict:
-    files = [(item.name, item.content) for item in body.files]
-    meta = _load_meta(body.project)
+    proj = _resolve_project(body.project)
+    all_files = [(item.name, item.content) for item in body.files]
+    hdl_files = [item for item in all_files if not is_pcf_name(item[0])]
+    meta = _load_meta(proj)
     profile = _resolve_board(body.board or meta["board"])
     pullups = set(body.pullups if body.pullups is not None else meta["pullups"])
-    design_files = [item for item in files if not is_testbench_name(item[0])] or files
-    modules = list_modules(files)
+    design_files = [item for item in hdl_files if not is_testbench_name(item[0])] or hdl_files
+    modules = list_modules(hdl_files)
     detected_top: str | None = None
     langs = set()
     for name, _content in design_files:
@@ -617,15 +654,16 @@ def pinout_for_design(body: PinoutRequest) -> dict:
         except ValueError:
             detected_top = None
     chosen_top = body.top or detected_top
-    master_text = profile.pcf_path().read_text(encoding="utf-8")
-    unmapped = unmapped_ports(design_files, master_text, top=chosen_top) if design_files else []
-    groups = _mark_used(_pinout_groups(profile, pullups), design_files, top=chosen_top)
+    pcf_text, custom_pcf = _project_pcf_text(proj, profile, files=all_files)
+    unmapped = unmapped_ports(design_files, pcf_text, top=chosen_top) if design_files else []
+    groups = _mark_used(_pinout_groups(profile, pullups, pcf_text=pcf_text), design_files, top=chosen_top)
     return {
         "board": profile.to_dict(),
         "groups": groups,
         "modules": modules,
         "detected_top": detected_top,
         "unmapped": unmapped,
+        "custom_pcf": custom_pcf,
     }
 
 
@@ -724,7 +762,17 @@ def project_files(body: ProjectRequest) -> dict:
         starter = body.content
         if starter is None:
             stem = re.sub(r"[^A-Za-z0-9_]", "_", path.stem) or "module_name"
-            if path.suffix.lower() in {".vhd", ".vhdl"}:
+            if path.suffix.lower() == ".pcf":
+                meta = _load_meta(proj)
+                profile = _resolve_board(body.board or meta["board"])
+                master_body = profile.pcf_path().read_text(encoding="utf-8")
+                starter = (
+                    f"# Custom pin constraints for {profile.name} ({profile.part_number}).\n"
+                    "# While this .pcf file is in your project, Studio uses it instead of the built-in board master.\n"
+                    "# Delete this file anytime to go back to the default board constraints.\n\n"
+                    f"{master_body}"
+                )
+            elif path.suffix.lower() in {".vhd", ".vhdl"}:
                 starter = (
                     "library ieee;\n"
                     "use ieee.std_logic_1164.all;\n\n"

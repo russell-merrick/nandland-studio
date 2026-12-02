@@ -33,6 +33,7 @@ from nandland_studio.toolchain.pcf_filter import (
     design_ports,
     detect_top,
     guard_pll,
+    is_pcf_name,
     is_testbench_name,
     language_of,
     render_constraints,
@@ -312,6 +313,10 @@ async def build_project(
         board = get_board(board_id)
     except ValueError as exc:
         return BuildResult(False, str(exc), logs=logs)
+    pcf_files = [(name, content) for name, content in files if is_pcf_name(name)]
+    files = [(name, content) for name, content in files if not is_pcf_name(name)]
+    if not files:
+        return BuildResult(False, "Add at least one Verilog or VHDL file to build.", logs=logs, board=board.id)
     try:
         languages = {language_of(name) for name, _content in files}
     except ValueError as exc:
@@ -375,10 +380,15 @@ async def build_project(
         (workdir / name).write_text(content, encoding="utf-8", newline="\n")
 
     env = tool_env()
-    master = board.pcf_path()
-    if not master.exists():
-        return BuildResult(False, f"Master pinout is missing: {master}", stats=empty_stats(board.limits), logs=logs, board=board.id)
-    master_text = master.read_text(encoding="utf-8")
+    if pcf_files:
+        pcf_names = ", ".join(name for name, _content in pcf_files)
+        await _emit(logs, on_line, f"Using project constraints: {pcf_names}")
+        master_text = "\n".join(content for _name, content in pcf_files)
+    else:
+        master = board.pcf_path()
+        if not master.exists():
+            return BuildResult(False, f"Master pinout is missing: {master}", stats=empty_stats(board.limits), logs=logs, board=board.id)
+        master_text = master.read_text(encoding="utf-8")
     rtl_json_path = workdir / "rtl.json"
     json_path = workdir / "top.json"
     asc_path = workdir / "top.asc"
@@ -649,6 +659,10 @@ async def simulate_project(
     simdir = workdir / "sim"
     simdir.mkdir(parents=True, exist_ok=True)
     _clean(simdir)
+
+    files = [(name, content) for name, content in files if not is_pcf_name(name)]
+    if not files:
+        return SimResult(False, "Add at least one Verilog or VHDL file to simulate.", logs=logs, stop_time_ns=stop_ns)
 
     try:
         languages = {language_of(name) for name, _content in files}
