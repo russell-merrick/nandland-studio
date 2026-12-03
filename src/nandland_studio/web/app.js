@@ -4895,29 +4895,6 @@ document.addEventListener("contextmenu", (event) => {
 });
 
 const cardsEl = document.getElementById("cards");
-cardsEl.addEventListener("mouseover", (event) => {
-  const button = event.target.closest(".help");
-  if (!button) return;
-  showCardHelp(button);
-});
-cardsEl.addEventListener("mouseout", (event) => {
-  const button = event.target.closest(".help");
-  if (!button) return;
-  const to = event.relatedTarget;
-  if (to && (button.contains(to) || document.getElementById("card-help").contains(to))) return;
-  scheduleHideCardHelp();
-});
-cardsEl.addEventListener("focusin", (event) => {
-  const button = event.target.closest(".help");
-  if (button) showCardHelp(button);
-});
-cardsEl.addEventListener("focusout", (event) => {
-  const button = event.target.closest(".help");
-  if (!button) return;
-  const to = event.relatedTarget;
-  if (to && document.getElementById("card-help").contains(to)) return;
-  scheduleHideCardHelp();
-});
 cardsEl.addEventListener("click", (event) => {
   const button = event.target.closest(".timing-more");
   if (!button) return;
@@ -4932,38 +4909,35 @@ const cardHelpPop = document.getElementById("card-help");
 cardHelpPop.addEventListener("mouseenter", cancelHideCardHelp);
 cardHelpPop.addEventListener("mouseleave", scheduleHideCardHelp);
 
-const headerActions = document.querySelector("header .actions");
-if (headerActions) {
-  headerActions.addEventListener("mouseover", (event) => {
-    const button = event.target.closest(".help[data-help]");
-    if (button) showCardHelp(button);
-  });
-  headerActions.addEventListener("mouseout", (event) => {
-    const button = event.target.closest(".help[data-help]");
-    if (!button) return;
-    const to = event.relatedTarget;
-    if (to && (button.contains(to) || cardHelpPop.contains(to))) return;
-    scheduleHideCardHelp();
-  });
-  headerActions.addEventListener("focusin", (event) => {
-    const button = event.target.closest(".help[data-help]");
-    if (button) showCardHelp(button);
-  });
-  headerActions.addEventListener("focusout", (event) => {
-    const button = event.target.closest(".help[data-help]");
-    if (!button) return;
-    const to = event.relatedTarget;
-    if (to && cardHelpPop.contains(to)) return;
-    scheduleHideCardHelp();
-  });
-  headerActions.addEventListener("click", (event) => {
-    const button = event.target.closest(".help[data-help]");
-    if (!button) return;
-    event.stopPropagation();
-    if (!cardHelpPop.hidden && cardHelpPop.dataset.for === button.dataset.help) hideCardHelp();
-    else showCardHelp(button);
-  });
-}
+document.addEventListener("mouseover", (event) => {
+  const button = event.target.closest?.(".help[data-help]");
+  if (button) showCardHelp(button);
+});
+document.addEventListener("mouseout", (event) => {
+  const button = event.target.closest?.(".help[data-help]");
+  if (!button) return;
+  const to = event.relatedTarget;
+  if (to && (button.contains(to) || cardHelpPop.contains(to))) return;
+  scheduleHideCardHelp();
+});
+document.addEventListener("focusin", (event) => {
+  const button = event.target.closest?.(".help[data-help]");
+  if (button) showCardHelp(button);
+});
+document.addEventListener("focusout", (event) => {
+  const button = event.target.closest?.(".help[data-help]");
+  if (!button) return;
+  const to = event.relatedTarget;
+  if (to && cardHelpPop.contains(to)) return;
+  scheduleHideCardHelp();
+});
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.(".help[data-help]");
+  if (!button) return;
+  event.stopPropagation();
+  if (!cardHelpPop.hidden && cardHelpPop.dataset.for === button.dataset.help) hideCardHelp();
+  else showCardHelp(button);
+});
 
 document.getElementById("btn-board-picker").onclick = openBoardModal;
 
