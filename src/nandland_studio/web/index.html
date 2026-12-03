@@ -267,9 +267,13 @@
         <div class="pinout-wrap" hidden>
           <div class="hw-view-tabs" role="tablist" aria-label="Hardware visualization mode">
             <button type="button" class="hw-tab on" id="hw-tab-board" data-hw="board" role="tab" aria-selected="true">Board PCB</button>
+            <span class="hw-tab-sep" aria-hidden="true">|</span>
             <button type="button" class="hw-tab" id="hw-tab-package" data-hw="package" role="tab" aria-selected="false">Package</button>
+            <span class="hw-tab-sep" aria-hidden="true">|</span>
             <button type="button" class="hw-tab" id="hw-tab-floorplan" data-hw="floorplan" role="tab" aria-selected="false">Floorplan</button>
+            <span class="hw-tab-sep" aria-hidden="true">|</span>
             <button type="button" class="hw-tab" id="hw-tab-schematic" data-hw="schematic" role="tab" aria-selected="false">Schematic</button>
+            <button type="button" class="help hw-tab-help" aria-expanded="false" aria-label="About hardware views" data-help="Hardware Views">?</button>
             <span class="hw-legend" id="hw-legend">
               <span class="leg-item"><span class="leg-dot used"></span>Used</span>
               <span class="leg-item"><span class="leg-dot unused"></span>Unused</span>

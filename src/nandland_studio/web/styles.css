@@ -1090,6 +1090,13 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   color: var(--muted);
 }
 .hw-tab.on { background: var(--amber); color: var(--on-accent); border-color: var(--amber); }
+.hw-tab-sep {
+  color: var(--line-strong);
+  font-size: 0.75rem;
+  user-select: none;
+  padding: 0 1px;
+}
+.hw-tab-help { margin-left: 2px; }
 .hw-legend {
   margin-left: auto;
   display: inline-flex;

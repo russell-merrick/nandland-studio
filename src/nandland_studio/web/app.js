@@ -97,6 +97,12 @@ const HELP = {
     url: "https://nandland.com/lesson-11-what-is-propagation-delay/",
     label: "Nandland: What is Propagation Delay & Timing?",
   },
+  "Hardware Views": {
+    title: "Hardware Views",
+    text: "These four tabs show your design from the outside in, one view at a time. Board PCB shows the physical board so you can see which LEDs, switches, and connectors your code uses (and watch them light up during simulation). Package zooms into the FPGA chip's numbered pins around its edges. Floorplan shows the actual silicon grid inside the chip where your logic blocks get placed and wired together after a build. Schematic draws your code as a circuit diagram of logic gates, adders, muxes, and flip-flops so you can verify the hardware your code actually creates.",
+    url: "https://nandland.com/lesson-1-what-is-an-fpga/",
+    label: "Nandland: What is an FPGA? ↗",
+  },
   Workflow: {
     title: "Simulate · Build · Program",
     items: [
@@ -274,7 +280,7 @@ function openModalBase({ title, message, showInput = false, defaultValue = "", p
         pill.onclick = () => {
           for (const p of pillsEl.children) p.classList.remove("on");
           pill.classList.add("on");
-          const stem = inputEl.value.replace(/\.(?:v|sv|vhd|vhdl)$/i, "") || "design";
+          const stem = inputEl.value.replace(/\.(?:v|sv|vhd|vhdl|pcf)$/i, "") || "design";
           inputEl.value = stem + ext.ext;
           inputEl.focus();
         };
@@ -5330,7 +5336,7 @@ async function checkUpdates(force = false) {
   } catch (_err) {
     if (force) {
       renderUpdateStatus(
-        { ok: false, current_version: latestUpdateInfo?.current_version || "0.2.1" },
+        { ok: false, current_version: latestUpdateInfo?.current_version || "0.2.2" },
         false,
       );
       showToast("Could not check for updates.");

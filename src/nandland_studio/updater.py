@@ -166,8 +166,8 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
             [
                 str(dest),
                 "/SILENT",
-                "/CLOSEAPPLICATIONS",
-                "/RESTARTAPPLICATIONS",
+                "/SUPPRESSMSGBOXES",
+                "/NORESTART",
             ],
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
