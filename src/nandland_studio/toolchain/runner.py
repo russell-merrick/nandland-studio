@@ -7,6 +7,7 @@ import inspect
 import json
 import re
 import subprocess
+import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -181,16 +182,18 @@ async def _stream(
         stdout_handle = None
         try:
             stdout_handle = open(stdout_path, "w", encoding="utf-8", newline="\n") if stdout_path else subprocess.PIPE
-            proc = subprocess.Popen(
-                args,
-                cwd=str(cwd),
-                env=env,
-                stdout=stdout_handle,
-                stderr=subprocess.PIPE if stdout_path else subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-            )
+            popen_kwargs: dict = {
+                "cwd": str(cwd),
+                "env": env,
+                "stdout": stdout_handle,
+                "stderr": subprocess.PIPE if stdout_path else subprocess.STDOUT,
+                "text": True,
+                "encoding": "utf-8",
+                "errors": "replace",
+            }
+            if sys.platform == "win32":
+                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            proc = subprocess.Popen(args, **popen_kwargs)
         except Exception as exc:
             if stdout_path and stdout_handle is not None and not isinstance(stdout_handle, int):
                 stdout_handle.close()

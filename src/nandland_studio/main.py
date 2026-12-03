@@ -96,8 +96,33 @@ def _ensure_stdio() -> None:
         sys.stderr = stream
 
 
+def _browser_profile_dir() -> Path:
+    """Return an isolated app-only Chromium profile dir so user extensions never interfere."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return base / "NandlandStudio" / "browser-profile"
+    return data_root() / "browser-profile"
+
+
+def _studio_browser_args(exe: str, url: str) -> list[str]:
+    profile = _browser_profile_dir()
+    first_launch = not profile.exists()
+    profile.mkdir(parents=True, exist_ok=True)
+    args = [
+        exe,
+        f"--user-data-dir={profile}",
+        f"--app={url}",
+        "--disable-extensions",
+        "--no-first-run",
+        "--no-default-browser-check",
+    ]
+    if first_launch:
+        args.append("--start-maximized")
+    return args
+
+
 def _open_studio_window(url: str) -> None:
-    """Open Nandland Studio as an app window in Edge/Chrome on Windows, or fall back to the default browser."""
+    """Open Nandland Studio as an isolated app window in Edge/Chrome on Windows, or fall back to default browser."""
     if sys.platform == "win32":
         candidates = [
             Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
@@ -109,7 +134,7 @@ def _open_studio_window(url: str) -> None:
         for exe in candidates:
             if exe.is_file():
                 try:
-                    subprocess.Popen([str(exe), f"--app={url}"])
+                    subprocess.Popen(_studio_browser_args(str(exe), url))
                     return
                 except OSError:
                     pass
@@ -117,7 +142,7 @@ def _open_studio_window(url: str) -> None:
             found = shutil.which(name)
             if found:
                 try:
-                    subprocess.Popen([found, f"--app={url}"])
+                    subprocess.Popen(_studio_browser_args(found, url))
                     return
                 except OSError:
                     pass

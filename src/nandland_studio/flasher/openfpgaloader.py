@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -52,15 +53,17 @@ def program_with_openfpgaloader(
     if on_line:
         on_line("$ " + " ".join(cmd))
 
-    proc = subprocess.run(
-        cmd,
-        env=tool_env(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-    )
+    run_kwargs: dict = {
+        "env": tool_env(),
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 120,
+    }
+    if sys.platform == "win32":
+        run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    proc = subprocess.run(cmd, **run_kwargs)
     output = (proc.stdout or "") + (proc.stderr or "")
     if on_line:
         for line in output.splitlines():
@@ -92,15 +95,17 @@ def erase_with_openfpgaloader(
         progress(20, f"Erasing via openFPGALoader ({board_arg})")
     if on_line:
         on_line("$ " + " ".join(cmd))
-    proc = subprocess.run(
-        cmd,
-        env=tool_env(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-    )
+    run_kwargs: dict = {
+        "env": tool_env(),
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 120,
+    }
+    if sys.platform == "win32":
+        run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    proc = subprocess.run(cmd, **run_kwargs)
     output = (proc.stdout or "") + (proc.stderr or "")
     if on_line:
         for line in output.splitlines():

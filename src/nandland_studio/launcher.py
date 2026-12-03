@@ -126,7 +126,9 @@ def open_studio_window(url: str, *, app_mode: bool = True) -> None:
     if app_mode:
         browser = _find_chromium_browser()
         if browser:
-            args = [browser, f"--app={url}", "--window-size=1440,900"]
+            from nandland_studio.main import _studio_browser_args
+
+            args = _studio_browser_args(browser, url)
             kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
             if sys.platform == "win32":
                 kwargs["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
