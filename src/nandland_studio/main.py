@@ -104,9 +104,26 @@ def _browser_profile_dir() -> Path:
     return data_root() / "browser-profile"
 
 
+def _should_start_maximized(profile: Path) -> bool:
+    """Start maximized on first launch, or whenever the previous window was closed maximized."""
+    prefs_path = profile / "Default" / "Preferences"
+    if not prefs_path.is_file():
+        return True
+    try:
+        import json
+
+        prefs = json.loads(prefs_path.read_text(encoding="utf-8", errors="replace"))
+        wp = prefs.get("browser", {}).get("window_placement")
+        if isinstance(wp, dict) and "maximized" in wp:
+            return bool(wp["maximized"])
+    except Exception:
+        pass
+    return True
+
+
 def _studio_browser_args(exe: str, url: str) -> list[str]:
     profile = _browser_profile_dir()
-    first_launch = not profile.exists()
+    start_max = _should_start_maximized(profile)
     profile.mkdir(parents=True, exist_ok=True)
     args = [
         exe,
@@ -116,7 +133,7 @@ def _studio_browser_args(exe: str, url: str) -> list[str]:
         "--no-first-run",
         "--no-default-browser-check",
     ]
-    if first_launch:
+    if start_max:
         args.append("--start-maximized")
     return args
 

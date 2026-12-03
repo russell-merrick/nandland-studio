@@ -99,9 +99,24 @@ const HELP = {
   },
   "Hardware Views": {
     title: "Hardware Views",
-    text: "These four tabs show your design from the outside in, one view at a time. Board PCB shows the physical board so you can see which LEDs, switches, and connectors your code uses (and watch them light up during simulation). Package zooms into the FPGA chip's numbered pins around its edges. Floorplan shows the actual silicon grid inside the chip where your logic blocks get placed and wired together after a build. Schematic draws your code as a circuit diagram of logic gates, adders, muxes, and flip-flops so you can verify the hardware your code actually creates.",
-    url: "https://nandland.com/lesson-1-what-is-an-fpga/",
-    label: "Nandland: What is an FPGA? ↗",
+    items: [
+      {
+        name: "Board PCB",
+        text: "A picture of the physical circuit board. Highlights which LEDs, switches, and connectors your code uses, and lights them up during simulation.",
+      },
+      {
+        name: "Package",
+        text: "A close-up of the FPGA chip itself showing every numbered metal pin around its edges and which signal is wired to each pin.",
+      },
+      {
+        name: "Floorplan",
+        text: "A map of the silicon grid inside the chip. After a build, it shows where your logic blocks were placed and how signals route between them.",
+      },
+      {
+        name: "Schematic",
+        text: "A circuit diagram generated from your code showing the actual logic gates, adders, muxes, and flip-flops the tools built.",
+      },
+    ],
   },
   Workflow: {
     title: "Simulate · Build · Program",
