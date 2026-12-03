@@ -4,7 +4,7 @@
 
 #define MyAppName "Nandland Studio"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.2.3"
+  #define MyAppVersion "0.2.4"
 #endif
 #define MyAppPublisher "Nandland"
 #define MyAppURL "https://nandland.com"

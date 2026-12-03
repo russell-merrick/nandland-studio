@@ -11,11 +11,13 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   build:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
+    environment: release
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +51,28 @@ jobs:
       - name: Package with PyInstaller
         run: python -m PyInstaller --noconfirm nandland_studio.spec
 
+      - name: Azure login for code signing
+        if: runner.os == 'Windows'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign NandlandStudio.exe
+        if: runner.os == 'Windows'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: nandland-signing
+          certificate-profile-name: nandland-public
+          files: ${{ github.workspace }}\dist\NandlandStudio\NandlandStudio.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Nandland Studio
+          description-url: https://nandland.com
+
       - name: Build Windows installer and zip
         if: runner.os == 'Windows'
         shell: pwsh
@@ -59,6 +83,32 @@ jobs:
           if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
           & $iscc "/DMyAppVersion=$ver" installer\nandland_studio.iss
           Copy-Item dist\Nandland-Studio-Setup.exe Nandland-Studio-Setup.exe
+
+      - name: Sign Nandland-Studio-Setup.exe
+        if: runner.os == 'Windows'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://eus.codesigning.azure.net/
+          signing-account-name: nandland-signing
+          certificate-profile-name: nandland-public
+          files: ${{ github.workspace }}\Nandland-Studio-Setup.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Nandland Studio Installer
+          description-url: https://nandland.com
+
+      - name: Verify Windows Authenticode signatures
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($f in @("dist\NandlandStudio\NandlandStudio.exe", "Nandland-Studio-Setup.exe")) {
+            $sig = Get-AuthenticodeSignature -FilePath $f
+            Write-Host "$f => $($sig.Status) | $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne "Valid") {
+              throw "Signature invalid for $f ($($sig.Status): $($sig.StatusMessage))"
+            }
+          }
 
       - name: Sign and archive macOS build
         if: runner.os == 'macOS'
