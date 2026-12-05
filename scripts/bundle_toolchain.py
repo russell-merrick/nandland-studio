@@ -1,4 +1,4 @@
-"""Download and strip a Go Board toolchain for Windows or macOS.
+"""Download and strip a Go Board toolchain for Windows, macOS, or Linux.
 
 Yosys, nextpnr, and IceStorm come from YosysHQ/oss-cad-suite-build.
 That Windows archive does not ship GHDL, so windows-x64 also downloads the
@@ -8,6 +8,8 @@ its own prefix. Sharing a bin directory would mix UCRT and MinGW runtime DLLs.
     python scripts/bundle_toolchain.py --target windows-x64
     python scripts/bundle_toolchain.py --target darwin-arm64
     python scripts/bundle_toolchain.py --target darwin-x64
+    python scripts/bundle_toolchain.py --target linux-x64
+    python scripts/bundle_toolchain.py --target linux-arm64
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("windows-x64", "darwin-arm64", "darwin-x64")
+TARGETS = ("windows-x64", "darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64")
 BIN_TOOLS = {"yosys", "yosys-abc", "nextpnr-ice40", "icepack", "icetime", "ghdl", "iverilog", "vvp"}
 DARWIN_LIBEXEC_EXTRA = {"realpath", "ivl", "ivlpp", "ghdl1-llvm", "ghdl1-mcode", "ghdl1-gcc"}
 USER_AGENT = "nandland-studio-bundler"
@@ -167,6 +169,10 @@ def url_exists(url: str) -> bool:
         return False
 
 
+def _is_shared_lib(lower: str) -> bool:
+    return lower.endswith(".so") or ".so." in lower
+
+
 def classify(name: str, target: str) -> str | None:
     parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
     filename = parts[-1] if parts else ""
@@ -177,13 +183,16 @@ def classify(name: str, target: str) -> str | None:
             return f"bin/{filename}"
         if target.startswith("darwin") and (lower.endswith(".dylib") or stem.startswith("ghdl")):
             return f"bin/{filename}"
+        if target.startswith("linux") and (_is_shared_lib(lower) or stem.startswith("ghdl")):
+            return f"bin/{filename}"
         if stem in BIN_TOOLS:
             return f"bin/{filename}"
         return None
-    if target.startswith("darwin") and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
+    if target.startswith(("darwin", "linux")) and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
         stem = Path(filename).stem.lower()
         if (
             lower.endswith(".dylib")
+            or (target.startswith("linux") and _is_shared_lib(lower))
             or stem in BIN_TOOLS
             or stem in DARWIN_LIBEXEC_EXTRA
             or lower in DARWIN_LIBEXEC_EXTRA
@@ -201,6 +210,9 @@ def classify(name: str, target: str) -> str | None:
             return None
         return "/".join(rel)
     if target.startswith("darwin") and "lib" in parts and lower.endswith(".dylib"):
+        index = parts.index("lib")
+        return "/".join(parts[index:])
+    if target.startswith("linux") and "lib" in parts and _is_shared_lib(lower):
         index = parts.index("lib")
         return "/".join(parts[index:])
     if "lib" in parts and "ghdl" in parts:
@@ -253,6 +265,7 @@ def _apply_mode(path: Path, member: tarfile.TarInfo, relative: str) -> None:
     if (
         relative.startswith(("bin/", "libexec/"))
         and not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf"))
+        and not _is_shared_lib(relative.lower())
     ) or relative in {"lib/ivl/ivl", "lib/ivl/ivlpp"}:
         mode |= 0o755
     try:
@@ -309,17 +322,24 @@ def _materialize_symlinks(
     by_name = {_norm_tar_path(member.name): member for member in tar.getmembers()}
     dest_resolved = dest.resolve()
     for relative, linkname, member_name, is_sym in symlinks:
-        # Preserve native relative symlinks inside macOS .framework bundles (required by dyld & codesign).
-        if is_sym and target.startswith("darwin") and sys.platform != "win32" and relative.startswith("Frameworks/"):
-            if not linkname.startswith("/"):
-                link_path = dest_resolved / relative
-                resolved_target = (link_path.parent / linkname).resolve()
-                if link_path.parent.resolve().is_relative_to(dest_resolved) and resolved_target.is_relative_to(dest_resolved):
-                    link_path.parent.mkdir(parents=True, exist_ok=True)
-                    if link_path.exists() or link_path.is_symlink():
-                        link_path.unlink()
-                    os.symlink(linkname, link_path)
-                    continue
+        # Preserve native relative symlinks inside macOS .framework bundles and Linux lib/ .so chains.
+        if (
+            is_sym
+            and sys.platform != "win32"
+            and not linkname.startswith("/")
+            and (
+                (target.startswith("darwin") and relative.startswith("Frameworks/"))
+                or (target.startswith("linux") and relative.startswith("lib/"))
+            )
+        ):
+            link_path = dest_resolved / relative
+            resolved_target = (link_path.parent / linkname).resolve()
+            if link_path.parent.resolve().is_relative_to(dest_resolved) and resolved_target.is_relative_to(dest_resolved):
+                link_path.parent.mkdir(parents=True, exist_ok=True)
+                if link_path.exists() or link_path.is_symlink():
+                    link_path.unlink()
+                os.symlink(linkname, link_path)
+                continue
         cur_name = member_name
         cur_link = linkname
         cur_is_sym = is_sym

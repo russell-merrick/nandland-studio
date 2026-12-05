@@ -55,7 +55,7 @@ def pick_release_asset(assets: list[dict], platform: str | None = None) -> dict 
     elif plat == "darwin":
         prefs = (".dmg", "macos", ".zip")
     else:
-        prefs = (".appimage", ".tar.gz", ".zip")
+        prefs = (".deb", ".appimage", ".tar.gz", ".zip")
 
     for suffix in prefs:
         for asset in assets or []:

@@ -1,0 +1,8 @@
+# Nandland Studio — plug-and-play USB access for Lattice iCE40 FPGA boards
+# FT2232H (Nandland Go Board, Lattice iCEstick, 1BitSquared iCEBreaker)
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6010", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6010", MODE="0666", TAG+="uaccess"
+
+# FT232H (tinyVision UPduino v3.1)
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", ATTR{idProduct}=="6014", MODE="0666", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6014", MODE="0666", TAG+="uaccess"

@@ -139,7 +139,7 @@ def _studio_browser_args(exe: str, url: str) -> list[str]:
 
 
 def _open_studio_window(url: str) -> None:
-    """Open Nandland Studio as an isolated app window in Edge/Chrome on Windows, or fall back to default browser."""
+    """Open Nandland Studio as an isolated app window in Chrome/Edge/Chromium, or fall back to default browser."""
     if sys.platform == "win32":
         candidates = [
             Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
@@ -160,6 +160,15 @@ def _open_studio_window(url: str) -> None:
             if found:
                 try:
                     subprocess.Popen(_studio_browser_args(found, url))
+                    return
+                except OSError:
+                    pass
+    elif sys.platform.startswith("linux"):
+        for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "brave-browser", "microsoft-edge"):
+            found = shutil.which(name)
+            if found:
+                try:
+                    subprocess.Popen(_studio_browser_args(found, url), start_new_session=True)
                     return
                 except OSError:
                     pass

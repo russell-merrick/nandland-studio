@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nandland Studio
+Comment=Local beginner-friendly IDE for Lattice iCE40 FPGAs
+Exec=nandland-studio
+Icon=nandland-studio
+Terminal=false
+Categories=Development;Electronics;IDE;Education;
+Keywords=FPGA;Verilog;VHDL;iCE40;Nandland;
+StartupNotify=true

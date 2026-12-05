@@ -33,6 +33,14 @@ def test_pick_release_asset_prefers_os_installer() -> None:
             "name": "Nandland-Studio-macos-arm64.dmg",
             "browser_download_url": "https://github.com/russell-merrick/nandland-studio/releases/download/v0.2.0/Nandland-Studio-macos-arm64.dmg",
         },
+        {
+            "name": "Nandland-Studio-Linux-x64.tar.gz",
+            "browser_download_url": "https://github.com/russell-merrick/nandland-studio/releases/download/v0.2.0/Nandland-Studio-Linux-x64.tar.gz",
+        },
+        {
+            "name": "Nandland-Studio-Linux-x64.deb",
+            "browser_download_url": "https://github.com/russell-merrick/nandland-studio/releases/download/v0.2.0/Nandland-Studio-Linux-x64.deb",
+        },
     ]
     win = updater.pick_release_asset(assets, platform="win32")
     assert win is not None
@@ -41,6 +49,10 @@ def test_pick_release_asset_prefers_os_installer() -> None:
     mac = updater.pick_release_asset(assets, platform="darwin")
     assert mac is not None
     assert mac["name"] == "Nandland-Studio-macos-arm64.dmg"
+
+    linux = updater.pick_release_asset(assets, platform="linux")
+    assert linux is not None
+    assert linux["name"] == "Nandland-Studio-Linux-x64.deb"
 
 
 def test_trusted_download_url_checks() -> None:

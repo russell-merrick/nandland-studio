@@ -11,10 +11,13 @@ Nandland Studio is a free, open-source browser IDE for learning and building wit
 1. **Download the latest release** from [GitHub Releases](https://github.com/russell-merrick/nandland-studio/releases):
    - **Windows:** Run **`Nandland-Studio-Setup.exe`**. No admin rights and no Zadig driver swap required — plug in your board and go.
    - **macOS (Apple Silicon):** Open **`Nandland-Studio-macOS-arm64.dmg`** and drag **Nandland Studio** into Applications. (Right-click → **Open** the first time since the app isn't notarized yet.)
+   - **Linux (x64):**
+     - **Debian / Ubuntu / Mint / Pop!_OS:** Download **`Nandland-Studio-Linux-x64.deb`** and run `sudo apt install ./Nandland-Studio-Linux-x64.deb` (or double-click it). Includes the app menu entry and USB udev rules so your board works out of the box.
+     - **Other distros / portable:** Download **`Nandland-Studio-Linux-x64.tar.gz`**, extract it, and run `./install.sh` (or launch `./NandlandStudio/NandlandStudio` directly).
 2. **Pick a project.** Open **Tutorials…** in the left sidebar to load one of 10 guided Verilog and VHDL projects, or create your own file.
 3. **Simulate, Build, and Program.** Click **Simulate** to check your testbench waveforms, **Build** to synthesize and inspect the hardware views, and **Program** to flash your board over USB.
 
-Your projects are saved in `Documents/NandlandStudio`, so updating to a newer version won't touch your code.
+Your projects are saved in `Documents/NandlandStudio` (`~/.local/share/nandland-studio` on Linux), so updating to a newer version won't touch your code.
 
 ## Features
 

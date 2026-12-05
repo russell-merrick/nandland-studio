@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import time
 
 from nandland_studio.flasher.spi_flash import FlashError
@@ -20,13 +21,19 @@ class PyFtdiTransport:
             from pyftdi.ftdi import Ftdi
         except ImportError as exc:
             raise FlashError(
-                "pyftdi is not installed. On macOS, install libusb and the Python dependencies, "
-                "or provide libftd2xx.dylib."
+                "pyftdi is not installed. On Linux/macOS, install libusb and the Python dependencies, "
+                "or provide libftd2xx."
             ) from exc
         ftdi = Ftdi()
         try:
             ftdi.open_from_url(CHANNEL_A_URL)
         except Exception as exc:
+            msg = str(exc)
+            if sys.platform.startswith("linux") and ("access denied" in msg.lower() or "permission" in msg.lower() or "errno 13" in msg.lower()):
+                raise FlashError(
+                    f"USB permission denied opening FT2232H Channel A ({CHANNEL_A_URL}). "
+                    "Install the Nandland Studio .deb package or add the udev rules in /etc/udev/rules.d/99-nandland-studio.rules and replug your board."
+                ) from exc
             raise FlashError(f"Could not open FT2232H Channel A via pyftdi ({CHANNEL_A_URL}): {exc}") from exc
         try:
             ftdi.set_bitmode(0x00, Ftdi.BitMode.RESET)

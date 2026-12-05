@@ -115,7 +115,7 @@ def _find_chromium_browser() -> str | None:
         for path in candidates:
             if path.is_file():
                 return str(path)
-    for name in ("google-chrome", "chrome", "chromium", "msedge", "microsoft-edge"):
+    for name in ("google-chrome", "chrome", "chromium", "chromium-browser", "brave-browser", "msedge", "microsoft-edge"):
         found = shutil.which(name)
         if found:
             return found

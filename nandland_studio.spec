@@ -16,9 +16,13 @@ def target_name() -> str:
     machine = platform.machine().lower()
     if system == "windows":
         return "windows-x64"
+    if system == "darwin":
+        if machine in {"arm64", "aarch64"}:
+            return "darwin-arm64"
+        return "darwin-x64"
     if machine in {"arm64", "aarch64"}:
-        return "darwin-arm64"
-    return "darwin-x64"
+        return "linux-arm64"
+    return "linux-x64"
 
 
 TARGET = target_name()
