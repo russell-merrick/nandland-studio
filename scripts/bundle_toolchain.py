@@ -212,9 +212,19 @@ def classify(name: str, target: str) -> str | None:
     if target.startswith("darwin") and "lib" in parts and lower.endswith(".dylib"):
         index = parts.index("lib")
         return "/".join(parts[index:])
-    if target.startswith("linux") and "lib" in parts and _is_shared_lib(lower):
+    if target.startswith("linux") and "lib" in parts:
         index = parts.index("lib")
-        return "/".join(parts[index:])
+        if _is_shared_lib(lower):
+            return "/".join(parts[index:])
+        if index == len(parts) - 2:
+            stem = Path(filename).stem.lower()
+            if (
+                stem in BIN_TOOLS
+                or stem in DARWIN_LIBEXEC_EXTRA
+                or lower in DARWIN_LIBEXEC_EXTRA
+                or stem.startswith("ghdl")
+            ):
+                return f"lib/{filename}"
     if "lib" in parts and "ghdl" in parts:
         index = parts.index("lib")
         if index + 1 < len(parts) and parts[index + 1] == "ghdl":
@@ -264,7 +274,9 @@ def _apply_mode(path: Path, member: tarfile.TarInfo, relative: str) -> None:
     mode |= 0o200  # keep owner-writable so macOS codesign can sign bundled Mach-O files
     if (
         relative.startswith(("bin/", "libexec/"))
-        and not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf"))
+        or (relative.startswith("lib/") and relative.count("/") == 1)
+    ) and (
+        not relative.lower().endswith((".dll", ".dylib", ".txt", ".conf"))
         and not _is_shared_lib(relative.lower())
     ) or relative in {"lib/ivl/ivl", "lib/ivl/ivlpp"}:
         mode |= 0o755

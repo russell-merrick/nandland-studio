@@ -38,6 +38,7 @@ def test_bundle_toolchain_linux_classify() -> None:
 
     assert bundler.classify("oss-cad-suite/bin/yosys", "linux-x64") == "bin/yosys"
     assert bundler.classify("oss-cad-suite/libexec/yosys", "linux-x64") == "libexec/yosys"
+    assert bundler.classify("oss-cad-suite/lib/yosys-abc", "linux-x64") == "lib/yosys-abc"
     assert bundler.classify("oss-cad-suite/libexec/ghdl1-llvm", "linux-x64") == "libexec/ghdl1-llvm"
     assert bundler.classify("oss-cad-suite/lib/libpython3.11.so.1.0", "linux-x64") == "lib/libpython3.11.so.1.0"
     assert bundler.classify("oss-cad-suite/lib/ghdl/v08/ieee/std_logic_1164.o", "linux-x64") == "lib/ghdl/v08/ieee/std_logic_1164.o"
