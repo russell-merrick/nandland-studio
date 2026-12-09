@@ -1,0 +1,23 @@
+# MuseLab iCESugar-Pro (Lattice ECP5 LFE5U-25F-6BG256C) Master Pinout
+
+# Master Clock (25 MHz)
+set_io i_Clk P6
+
+# Onboard RGB LED (Active Low: o_LED_1 = Red, o_LED_2 = Green, o_LED_3 = Blue)
+set_io o_LED_1 B11
+set_io o_LED_2 A11
+set_io o_LED_3 A12
+
+# UART (via on-module iCELink)
+set_io i_UART_RX A9
+set_io o_UART_TX B9
+
+# P4 PMOD Header (bottom row, compatible with Digilent PMOD I2S2 / standard PMOD)
+set_io io_PMOD_1 E4
+set_io io_PMOD_2 D4
+set_io io_PMOD_3 D5
+set_io io_PMOD_4 R7
+set_io io_PMOD_7 F4
+set_io io_PMOD_8 E3
+set_io io_PMOD_9 C4
+set_io io_PMOD_10 B4

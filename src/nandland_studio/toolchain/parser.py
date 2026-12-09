@@ -22,11 +22,12 @@ _BARE_WARN = re.compile(r"^(?:WARNING|Warning):\s*(?P<msg>.+)$")
 _WARN_SUMMARY = re.compile(r"^Warnings:\s*\d+\s+unique", re.IGNORECASE)
 _GHDL_SRC_COMMENT = re.compile(r"/\*#\s*(?P<file>.+?\.(?:vhd|vhdl)):(?P<line>\d+)(?::(?P<col>\d+))?\s*\*/", re.IGNORECASE)
 
-_LC = re.compile(r"ICESTORM_LC:\s*(\d+)\s*/\s*(\d+)")
-_RAM = re.compile(r"ICESTORM_RAM:\s*(\d+)\s*/\s*(\d+)")
-_IO = re.compile(r"SB_IO:\s*(\d+)\s*/\s*(\d+)")
-_DFF_COUNT_FIRST = re.compile(r"(?m)^\s*(\d+)\s+(SB_DFF\w*)\s*$")
-_DFF_NAME_FIRST = re.compile(r"(?m)^\s*(SB_DFF\w*)\s+(\d+)\s*$")
+_LC = re.compile(r"(?:ICESTORM_LC|TRELLIS_COMB|LUT4):\s*(\d+)\s*/\s*(\d+)")
+_RAM = re.compile(r"(?:ICESTORM_RAM|DP16KD|BSRAM):\s*(\d+)\s*/\s*(\d+)")
+_IO = re.compile(r"(?:SB_IO|TRELLIS_IO|IOB):\s*(\d+)\s*/\s*(\d+)")
+_FF_NEXTPNR = re.compile(r"(?:TRELLIS_FF|DFF):\s*(\d+)\s*/\s*(\d+)")
+_DFF_COUNT_FIRST = re.compile(r"(?m)^\s*(\d+)\s+(SB_DFF\w*|TRELLIS_FF|DFF\w*)\s*$")
+_DFF_NAME_FIRST = re.compile(r"(?m)^\s*(SB_DFF\w*|TRELLIS_FF|DFF\w*)\s+(\d+)\s*$")
 _ICETIME = re.compile(r"Total path delay:\s*([\d.]+)\s*ns\s*\((\d+(?:\.\d+)?)\s*MHz\)", re.IGNORECASE)
 _ICETIME_LEVELS = re.compile(r"Total number of logic levels:\s*(\d+)", re.IGNORECASE)
 _ICETIME_NET = re.compile(r"^\s*([\d.]+)\s*ns\s*\.\.\s*([\d.]+)\s*ns\s+(.+?)\s*$")
@@ -225,9 +226,13 @@ def parse_stats(log: str, limits: dict | None = None) -> dict:
     io = _IO.search(log)
     if io:
         stats["io_used"] = int(io.group(1))
-    dff = _flip_flops(log)
-    if dff is not None:
-        stats["dff_used"] = dff
+    ff_m = _FF_NEXTPNR.search(log)
+    if ff_m:
+        stats["dff_used"] = int(ff_m.group(1))
+    else:
+        dff = _flip_flops(log)
+        if dff is not None:
+            stats["dff_used"] = dff
     icetime = [float(value) for _delay, value in _ICETIME.findall(log)]
     nextpnr = [float(value) for value in _NEXTPNR_FMAX.findall(log)]
     chosen = icetime or nextpnr

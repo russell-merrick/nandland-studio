@@ -1,0 +1,26 @@
+# Radiona ULX3S (Lattice ECP5 LFE5U-85F-6BG381C) Master Pinout
+
+# Master Clock (25 MHz)
+set_io i_Clk G2
+
+# 8 Onboard LEDs (Active High)
+set_io o_LED_1 B2
+set_io o_LED_2 C2
+set_io o_LED_3 C1
+set_io o_LED_4 D2
+set_io o_LED_5 D1
+set_io o_LED_6 E2
+set_io o_LED_7 E1
+set_io o_LED_8 H3
+
+# Pushbuttons (Active High: Fire1, Fire2, Up, Down, Left, Right)
+set_io i_Switch_1 R1
+set_io i_Switch_2 T1
+set_io i_Switch_3 R18
+set_io i_Switch_4 V1
+set_io i_Switch_5 U1
+set_io i_Switch_6 H16
+
+# UART (FT231X)
+set_io i_UART_RX M1
+set_io o_UART_TX L4

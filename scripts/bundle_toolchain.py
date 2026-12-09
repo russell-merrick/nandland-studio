@@ -31,12 +31,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("windows-x64", "darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64")
-BIN_TOOLS = {"yosys", "yosys-abc", "nextpnr-ice40", "icepack", "icetime", "ghdl", "iverilog", "vvp"}
+BIN_TOOLS = {
+    "yosys",
+    "yosys-abc",
+    "nextpnr-ice40",
+    "nextpnr-ecp5",
+    "nextpnr-himbaechel",
+    "icepack",
+    "icetime",
+    "ecppack",
+    "gowin_pack",
+    "openfpgaloader",
+    "ghdl",
+    "iverilog",
+    "vvp",
+}
 DARWIN_LIBEXEC_EXTRA = {"realpath", "ivl", "ivlpp", "ghdl1-llvm", "ghdl1-mcode", "ghdl1-gcc"}
 USER_AGENT = "nandland-studio-bundler"
 GHDL_UCRT_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-ucrt64.zip"
 GHDL_MINGW_FALLBACK = "https://github.com/ghdl/ghdl/releases/download/v6.0.0/ghdl-mcode-6.0.0-mingw64.zip"
-DROP_CHIP = ("8k", "384", "u4k", "lm4k")
+DROP_CHIP = ("384", "u4k", "lm4k")
 SYSTEM_DLLS = {
     "kernel32.dll", "user32.dll", "advapi32.dll", "shell32.dll", "ole32.dll", "oleaut32.dll",
     "ws2_32.dll", "ntdll.dll", "msvcrt.dll", "ucrtbase.dll", "vcruntime140.dll", "vcruntime140_1.dll",
@@ -236,10 +250,16 @@ def classify(name: str, target: str) -> str | None:
     if "lib" in parts:
         index = parts.index("lib")
         rel = parts[index:]
-        # nextpnr embeds CPython and looks up lib/python3.* from PYTHONHOME.
-        # The test suite, demos, and third-party site-packages are not used to place an iCE40 design.
+        # nextpnr embeds CPython and looks up lib/python3.* from PYTHONHOME; gowin_pack needs apycula.
         if len(rel) >= 2 and rel[1].lower().startswith("python3"):
-            skip = {"test", "tests", "turtledemo", "idlelib", "ensurepip", "__pycache__", "site-packages"}
+            if "site-packages" in [part.lower() for part in rel]:
+                sp_idx = [part.lower() for part in rel].index("site-packages")
+                if sp_idx + 1 < len(rel) and rel[sp_idx + 1].lower().startswith(("apycula", "crc")):
+                    if lower.endswith(".pyc") or "__pycache__" in [p.lower() for p in rel]:
+                        return None
+                    return "/".join(rel)
+                return None
+            skip = {"test", "tests", "turtledemo", "idlelib", "ensurepip", "__pycache__"}
             if any(part.lower() in skip for part in rel):
                 return None
             if lower.endswith(".pyc"):
@@ -248,13 +268,15 @@ def classify(name: str, target: str) -> str | None:
     if "share" in parts:
         index = parts.index("share")
         rel = parts[index:]
-        if len(rel) >= 3 and rel[1] == "yosys" and (len(rel) == 3 or rel[2] == "ice40"):
+        if len(rel) >= 3 and rel[1] == "yosys" and (len(rel) == 3 or rel[2] in {"ice40", "ecp5", "gowin"}):
             return "/".join(rel)
         if len(rel) >= 3 and rel[1] == "icebox":
             if any(token in lower for token in DROP_CHIP):
                 return None
-            if "1k" in lower or "5k" in lower or lower.endswith(".py"):
+            if "1k" in lower or "5k" in lower or "8k" in lower or lower.endswith(".py"):
                 return "/".join(rel)
+        if len(rel) >= 2 and rel[1] in {"trellis", "nextpnr", "openFPGALoader", "openfpgaloader"}:
+            return "/".join(rel)
     if target == "windows-x64" and "lib" in parts and lower.endswith(".dll") and parts.index("lib") == len(parts) - 2:
         return f"bin/{filename}"
     return None

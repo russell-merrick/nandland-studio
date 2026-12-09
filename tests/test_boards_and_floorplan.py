@@ -330,3 +330,97 @@ def test_upduino_real_build_and_openfpgaloader_dispatch(auth_headers, monkeypatc
         assert captured["board_arg"] == "upduino3"
         assert "UPduino" in captured["board_name"]
         assert ok_body["bytes"] == 104090
+
+
+def test_multifamily_boards_constraints_and_stats():
+    from nandland_studio.toolchain.parser import parse_stats
+    from nandland_studio.toolchain.pcf_filter import (
+        is_pcf_name,
+        master_pins,
+        render_cst_constraints,
+        render_lpf_constraints,
+    )
+
+    expected_new = {
+        "alchitry_cu": ("ice40", "top.bin"),
+        "icesugar_pro": ("ecp5", "top.bit"),
+        "ulx3s": ("ecp5", "top.bit"),
+        "orangecrab": ("ecp5", "top.bit"),
+        "tang_nano_9k": ("gowin", "top.fs"),
+        "tang_nano_20k": ("gowin", "top.fs"),
+    }
+    for bid, (family, bitname) in expected_new.items():
+        b = get_board(bid)
+        assert b.family == family
+        assert b.bitstream_filename == bitname
+        assert b.pcf_path().is_file()
+        pins = master_pins(b.pcf_path().read_text(encoding="utf-8"))
+        assert len(pins) >= 5
+
+    assert is_pcf_name("board.pcf")
+    assert is_pcf_name("icesugar-pro.lpf")
+    assert is_pcf_name("tang.cst")
+
+    # ECP5 LPF generation from master PCF (iCESugar-Pro)
+    sp = get_board("icesugar_pro")
+    lpf = render_lpf_constraints(
+        {"i_Clk", "o_LED_1", "i_UART_RX"},
+        sp.pcf_path().read_text(encoding="utf-8"),
+        pullups={"i_uart_rx"},
+        clock_port=sp.clock_port,
+        clock_mhz=sp.clock_mhz,
+    )
+    assert 'LOCATE COMP "i_Clk" SITE "P6";' in lpf
+    assert 'FREQUENCY PORT "i_Clk" 25 MHZ;' in lpf
+    assert 'LOCATE COMP "o_LED_1" SITE "B11";' in lpf
+    assert 'IOBUF PORT "i_UART_RX" PULLMODE=UP IO_TYPE=LVCMOS33;' in lpf
+
+    # Native .lpf passthrough
+    native_lpf = 'LOCATE COMP "CLK" SITE "P6";\n'
+    assert render_lpf_constraints({"CLK"}, native_lpf) == native_lpf
+
+    # Gowin CST generation from master PCF (Tang Nano 9K)
+    t9 = get_board("tang_nano_9k")
+    cst = render_cst_constraints(
+        {"i_Clk", "o_LED_1", "i_Switch_1"},
+        t9.pcf_path().read_text(encoding="utf-8"),
+        pullups={"i_switch_1"},
+    )
+    assert 'IO_LOC "i_Clk" 52;' in cst
+    assert 'IO_LOC "o_LED_1" 10;' in cst
+    assert 'IO_PORT "i_Switch_1" IO_TYPE=LVCMOS33 PULL_MODE=UP;' in cst
+
+    # Native .cst passthrough
+    native_cst = 'IO_LOC "clk" 52;\n'
+    assert render_cst_constraints({"clk"}, native_cst) == native_cst
+
+    # ECP5 & Gowin nextpnr resource parsing
+    ecp5_log = """
+Info: Device utilisation:
+Info:         TRELLIS_COMB:    142/24288     0%
+Info:           TRELLIS_FF:     64/24288     0%
+Info:               DP16KD:      2/   56     3%
+Info:           TRELLIS_IO:      8/  197     4%
+Info: Max frequency for clock 'i_Clk$TRELLIS_IO_IN': 142.50 MHz (PASS at 25.00 MHz)
+"""
+    s_ecp5 = parse_stats(ecp5_log, limits=sp.limits)
+    assert s_ecp5["lut4_used"] == 142
+    assert s_ecp5["dff_used"] == 64
+    assert s_ecp5["bram_used"] == 2
+    assert s_ecp5["io_used"] == 8
+    assert s_ecp5["fmax_mhz"] == 142.5
+
+    gowin_log = """
+Info: Device utilisation:
+Info:                 LUT4:     95/ 8640     1%
+Info:                  DFF:     32/ 6480     0%
+Info:                BSRAM:      1/   26     3%
+Info:                  IOB:      7/   69    10%
+Info: Max frequency for clock 'i_Clk': 88.40 MHz (PASS at 27.00 MHz)
+"""
+    s_gowin = parse_stats(gowin_log, limits=t9.limits)
+    assert s_gowin["lut4_used"] == 95
+    assert s_gowin["dff_used"] == 32
+    assert s_gowin["bram_used"] == 1
+    assert s_gowin["io_used"] == 7
+    assert s_gowin["fmax_mhz"] == 88.4

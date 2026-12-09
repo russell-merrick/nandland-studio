@@ -32,7 +32,7 @@ def strip_comments(source: str, kind: str) -> str:
 
 
 def is_pcf_name(filename: str) -> bool:
-    return filename.lower().endswith(".pcf")
+    return filename.lower().endswith((".pcf", ".lpf", ".cst"))
 
 
 def language_of(filename: str) -> str:
@@ -241,6 +241,63 @@ def render_constraints(
 def render_icetime_constraints(used: set[str], pcf_text: str) -> str:
     """Emit a clean PCF accepted by icetime (no -nowarn or -pullup flags)."""
     return render_constraints(used, pcf_text, include_unused=False)
+
+
+def render_lpf_constraints(
+    used: set[str],
+    constraint_text: str,
+    *,
+    pullups: set[str] | None = None,
+    clock_port: str | None = None,
+    clock_mhz: float | None = None,
+) -> str:
+    """Emit Lattice ECP5 .lpf constraints from a master PCF (or pass through a native .lpf)."""
+    if re.search(r"(?mi)^\s*LOCATE\s+COMP\b", constraint_text):
+        return constraint_text
+    spelling: dict[str, str] = {}
+    for name in used:
+        spelling.setdefault(name.lower(), name)
+    pullup_set = {name.lower() for name in (pullups or set())}
+    lines = ["# Active pin constraints for nextpnr-ecp5 (generated from board pinout)."]
+    clk_lower = (clock_port or "").lower()
+    for master_name, pin, pcf_pullup in _parse_set_io_entries(constraint_text):
+        lower = master_name.lower()
+        user = spelling.get(lower)
+        if user is None:
+            continue
+        pull = "UP" if (pcf_pullup or lower in pullup_set) else "NONE"
+        lines.append(f'LOCATE COMP "{user}" SITE "{pin}";')
+        lines.append(f'IOBUF PORT "{user}" PULLMODE={pull} IO_TYPE=LVCMOS33;')
+        if clk_lower and lower == clk_lower and clock_mhz:
+            lines.append(f'FREQUENCY PORT "{user}" {clock_mhz:g} MHZ;')
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_cst_constraints(
+    used: set[str],
+    constraint_text: str,
+    *,
+    pullups: set[str] | None = None,
+) -> str:
+    """Emit Gowin .cst constraints from a master PCF (or pass through a native .cst)."""
+    if re.search(r"(?mi)^\s*IO_LOC\b", constraint_text):
+        return constraint_text
+    spelling: dict[str, str] = {}
+    for name in used:
+        spelling.setdefault(name.lower(), name)
+    pullup_set = {name.lower() for name in (pullups or set())}
+    lines = ["// Active pin constraints for nextpnr-himbaechel / Gowin (generated from board pinout)."]
+    for master_name, pin, pcf_pullup in _parse_set_io_entries(constraint_text):
+        lower = master_name.lower()
+        user = spelling.get(lower)
+        if user is None:
+            continue
+        pull = "UP" if (pcf_pullup or lower in pullup_set) else "NONE"
+        lines.append(f'IO_LOC "{user}" {pin};')
+        lines.append(f'IO_PORT "{user}" IO_TYPE=LVCMOS33 PULL_MODE={pull};')
+    lines.append("")
+    return "\n".join(lines)
 
 
 def list_modules(sources: list[tuple[str, str]], language: str | None = None) -> list[str]:

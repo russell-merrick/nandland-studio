@@ -1,0 +1,21 @@
+# SparkFun / Alchitry Cu (Lattice iCE40HX8K-CB132) Master Pinout
+
+# Master Clock (100 MHz)
+set_io i_Clk P7
+
+# 8 Onboard LEDs (Active High)
+set_io o_LED_1 J11
+set_io o_LED_2 K11
+set_io o_LED_3 K12
+set_io o_LED_4 K14
+set_io o_LED_5 L12
+set_io o_LED_6 L14
+set_io o_LED_7 M12
+set_io o_LED_8 N14
+
+# Reset Button (Active Low)
+set_io i_Switch_1 P8
+
+# UART (FT2232H Channel B)
+set_io i_UART_RX P14
+set_io o_UART_TX M9

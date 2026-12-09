@@ -1,0 +1,30 @@
+# Sipeed Tang Nano 9K (Gowin GW1NR-LV9QN88PC6/I5) Master Pinout
+
+# Master Clock (27 MHz)
+set_io i_Clk 52
+
+# 6 Onboard LEDs (Active Low)
+set_io o_LED_1 10
+set_io o_LED_2 11
+set_io o_LED_3 13
+set_io o_LED_4 14
+set_io o_LED_5 15
+set_io o_LED_6 16
+
+# 2 Onboard Pushbuttons (Active Low)
+set_io i_Switch_1 3
+set_io i_Switch_2 4
+
+# UART (USB-C BL702 Bridge)
+set_io o_UART_TX 17
+set_io i_UART_RX 18
+
+# General Purpose I/O Header
+set_io io_GPIO_1 25
+set_io io_GPIO_2 26
+set_io io_GPIO_3 27
+set_io io_GPIO_4 28
+set_io io_GPIO_5 29
+set_io io_GPIO_6 30
+set_io io_GPIO_7 31
+set_io io_GPIO_8 32

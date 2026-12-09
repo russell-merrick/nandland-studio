@@ -26,6 +26,7 @@ from nandland_studio.toolchain.paths import (
     find_optional_tool,
     host_target,
     missing_tools,
+    missing_tools_for_family,
     tool_env,
     tool_path,
 )
@@ -38,7 +39,9 @@ from nandland_studio.toolchain.pcf_filter import (
     is_testbench_name,
     language_of,
     render_constraints,
+    render_cst_constraints,
     render_icetime_constraints,
+    render_lpf_constraints,
 )
 from nandland_studio.toolchain.vcd import parse_vcd
 
@@ -86,7 +89,7 @@ class BuildResult:
             "ok": self.ok,
             "message": self.message,
             "bin_size": self.bin_size,
-            "bin_file": "build/top.bin" if self.bin_path else None,
+            "bin_file": f"build/{self.bin_path.name}" if self.bin_path else None,
             "stats": self.stats,
             "errors": self.errors,
             "warnings": self.warnings,
@@ -281,11 +284,17 @@ def _clean(workdir: Path) -> None:
     for name in (
         "rtl.json",
         "top.json",
+        "top_pnr.json",
         "top.asc",
+        "top.config",
         "top.bin",
+        "top.bit",
+        "top.fs",
         "synthesized_vhdl.v",
         "timing.rpt",
         "active_constraints.pcf",
+        "active_constraints.lpf",
+        "active_constraints.cst",
         "icetime.pcf",
         "synth.ys",
         "work-obj08.cf",
@@ -352,7 +361,7 @@ async def build_project(
             board=board.id,
         )
 
-    missing = missing_tools()
+    missing = missing_tools_for_family(board.family, language=language)
     if missing:
         message = (
             "Toolchain is not bundled. Missing "
@@ -394,10 +403,14 @@ async def build_project(
         master_text = master.read_text(encoding="utf-8")
     rtl_json_path = workdir / "rtl.json"
     json_path = workdir / "top.json"
+    pnr_json_path = workdir / "top_pnr.json"
     asc_path = workdir / "top.asc"
-    bin_path = workdir / "top.bin"
+    config_path = workdir / "top.config"
+    bin_path = workdir / board.bitstream_filename
     timing_path = workdir / "timing.rpt"
     pcf_path = workdir / "active_constraints.pcf"
+    lpf_path = workdir / "active_constraints.lpf"
+    cst_path = workdir / "active_constraints.cst"
     icetime_pcf_path = workdir / "icetime.pcf"
     sources = [workdir / name for name, _content in files]
     vhdl_source_map: dict[int, tuple[str, int]] | None = None
@@ -485,7 +498,13 @@ async def build_project(
     body.append(f"hierarchy -check -top {top}")
     body.append("proc; opt_expr; opt_clean")
     body.append(f"write_json { _ys(rtl_json_path) }")
-    body.append(f"synth_ice40 -top {top} -json { _ys(json_path) }")
+    family = (board.family or "ice40").lower()
+    if family == "ecp5":
+        body.append(f"synth_ecp5 -top {top} -json { _ys(json_path) }")
+    elif family == "gowin":
+        body.append(f"synth_gowin -top {top} -json { _ys(json_path) }")
+    else:
+        body.append(f"synth_ice40 -top {top} -json { _ys(json_path) }")
     body.append("stat")
     script.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
     code = await _stream(
@@ -506,89 +525,200 @@ async def build_project(
 
     await _stage(on_stage, "pnr", "running")
     ports = _ports_from_json(json_path, top) or design_ports(files, top=top)
-    pcf_path.write_text(
-        render_constraints(ports, master_text, include_unused=True, pullups=pullups),
-        encoding="utf-8",
-        newline="\n",
-    )
-    icetime_pcf_path.write_text(
-        render_icetime_constraints(ports, master_text),
-        encoding="utf-8",
-        newline="\n",
-    )
-    nextpnr = [
-        str(tool_path("nextpnr-ice40")),
-        f"--{board.device}",
-        "--package",
-        board.package,
-        "--json",
-        str(json_path),
-        "--pcf",
-        str(pcf_path),
-        "--asc",
-        str(asc_path),
-        "--freq",
-        f"{board.clock_mhz:g}",
-    ]
-    code = await _stream(nextpnr, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
-    if code == _CANCELLED_CODE:
-        await _stage(on_stage, "pnr", "cancelled")
-        return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
-    if code != 0:
-        await _stage(on_stage, "pnr", "error")
-        return _failed(logs, "nextpnr-ice40 failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
-    await _stage(on_stage, "pnr", "done")
-
-    await _stage(on_stage, "timing", "running")
-    icetime = [
-        str(tool_path("icetime")),
-        "-d",
-        board.device,
-        "-P",
-        board.package,
-        "-p",
-        str(icetime_pcf_path),
-        "-m",
-        "-t",
-        "-r",
-        str(timing_path),
-        str(asc_path),
-    ]
-    icetime_code = await _stream(icetime, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
-    if icetime_code == _CANCELLED_CODE:
-        await _stage(on_stage, "timing", "cancelled")
-        return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
     timing_report_text = ""
-    if timing_path.exists():
-        timing_report_text = timing_path.read_text(encoding="utf-8", errors="replace")
-        for line in timing_report_text.splitlines():
-            await _emit(logs, on_line, line)
-    timing_data = parse_timing_report(timing_report_text, target_mhz=board.clock_mhz)
-    if icetime_code != 0:
-        await _emit(logs, on_line, f"Warning: icetime exited with code {icetime_code}; falling back to nextpnr Fmax estimate.")
-        await _stage(on_stage, "timing", "error")
-    else:
+    timing_data = None
+
+    if family == "ecp5":
+        lpf_path.write_text(
+            render_lpf_constraints(
+                ports,
+                master_text,
+                pullups=pullups,
+                clock_port=board.clock_port,
+                clock_mhz=board.clock_mhz,
+            ),
+            encoding="utf-8",
+            newline="\n",
+        )
+        nextpnr = [
+            str(tool_path("nextpnr-ecp5")),
+            f"--{board.device}",
+            "--package",
+            board.package,
+            "--json",
+            str(json_path),
+            "--lpf",
+            str(lpf_path),
+            "--textcfg",
+            str(config_path),
+            "--freq",
+            f"{board.clock_mhz:g}",
+        ]
+        if board.speed_grade:
+            nextpnr.extend(["--speed", str(board.speed_grade)])
+        code = await _stream(nextpnr, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pnr", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pnr", "error")
+            return _failed(logs, "nextpnr-ecp5 failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pnr", "done")
         await _stage(on_stage, "timing", "done")
 
-    await _stage(on_stage, "pack", "running")
-    code = await _stream(
-        [str(tool_path("icepack")), str(asc_path), str(bin_path)],
-        cwd=workdir,
-        env=env,
-        logs=logs,
-        on_line=on_line,
-        cancel_event=cancel_event,
-    )
-    if code == _CANCELLED_CODE:
-        await _stage(on_stage, "pack", "cancelled")
-        return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
-    if code != 0:
-        await _stage(on_stage, "pack", "error")
-        return _failed(logs, "icepack failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
-    if not bin_path.exists():
-        await _stage(on_stage, "pack", "error")
-        return _failed(logs, "icepack did not write top.bin", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
-    await _stage(on_stage, "pack", "done")
+        await _stage(on_stage, "pack", "running")
+        code = await _stream(
+            [str(tool_path("ecppack")), "--compress", str(config_path), str(bin_path)],
+            cwd=workdir,
+            env=env,
+            logs=logs,
+            on_line=on_line,
+            cancel_event=cancel_event,
+        )
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pack", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, "ecppack failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if not bin_path.exists():
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, f"ecppack did not write {bin_path.name}", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pack", "done")
+    elif family == "gowin":
+        cst_path.write_text(
+            render_cst_constraints(ports, master_text, pullups=pullups),
+            encoding="utf-8",
+            newline="\n",
+        )
+        gowin_fam = board.gowin_family or "GW1N-9C"
+        nextpnr = [
+            str(tool_path("nextpnr-himbaechel")),
+            "--json",
+            str(json_path),
+            "--write",
+            str(pnr_json_path),
+            "--device",
+            board.device,
+            "--vopt",
+            f"family={gowin_fam}",
+            "--vopt",
+            f"cst={cst_path}",
+            "--freq",
+            f"{board.clock_mhz:g}",
+        ]
+        code = await _stream(nextpnr, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pnr", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pnr", "error")
+            return _failed(logs, "nextpnr-himbaechel failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pnr", "done")
+        await _stage(on_stage, "timing", "done")
+
+        await _stage(on_stage, "pack", "running")
+        code = await _stream(
+            [str(tool_path("gowin_pack")), "-d", gowin_fam, "-o", str(bin_path), str(pnr_json_path)],
+            cwd=workdir,
+            env=env,
+            logs=logs,
+            on_line=on_line,
+            cancel_event=cancel_event,
+        )
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pack", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, "gowin_pack failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if not bin_path.exists():
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, f"gowin_pack did not write {bin_path.name}", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pack", "done")
+    else:
+        pcf_path.write_text(
+            render_constraints(ports, master_text, include_unused=True, pullups=pullups),
+            encoding="utf-8",
+            newline="\n",
+        )
+        icetime_pcf_path.write_text(
+            render_icetime_constraints(ports, master_text),
+            encoding="utf-8",
+            newline="\n",
+        )
+        nextpnr = [
+            str(tool_path("nextpnr-ice40")),
+            f"--{board.device}",
+            "--package",
+            board.package,
+            "--json",
+            str(json_path),
+            "--pcf",
+            str(pcf_path),
+            "--asc",
+            str(asc_path),
+            "--freq",
+            f"{board.clock_mhz:g}",
+        ]
+        code = await _stream(nextpnr, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pnr", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pnr", "error")
+            return _failed(logs, "nextpnr-ice40 failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pnr", "done")
+
+        await _stage(on_stage, "timing", "running")
+        icetime = [
+            str(tool_path("icetime")),
+            "-d",
+            board.device,
+            "-P",
+            board.package,
+            "-p",
+            str(icetime_pcf_path),
+            "-m",
+            "-t",
+            "-r",
+            str(timing_path),
+            str(asc_path),
+        ]
+        icetime_code = await _stream(icetime, cwd=workdir, env=env, logs=logs, on_line=on_line, cancel_event=cancel_event)
+        if icetime_code == _CANCELLED_CODE:
+            await _stage(on_stage, "timing", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if timing_path.exists():
+            timing_report_text = timing_path.read_text(encoding="utf-8", errors="replace")
+            for line in timing_report_text.splitlines():
+                await _emit(logs, on_line, line)
+        timing_data = parse_timing_report(timing_report_text, target_mhz=board.clock_mhz)
+        if icetime_code != 0:
+            await _emit(logs, on_line, f"Warning: icetime exited with code {icetime_code}; falling back to nextpnr Fmax estimate.")
+            await _stage(on_stage, "timing", "error")
+        else:
+            await _stage(on_stage, "timing", "done")
+
+        await _stage(on_stage, "pack", "running")
+        code = await _stream(
+            [str(tool_path("icepack")), str(asc_path), str(bin_path)],
+            cwd=workdir,
+            env=env,
+            logs=logs,
+            on_line=on_line,
+            cancel_event=cancel_event,
+        )
+        if code == _CANCELLED_CODE:
+            await _stage(on_stage, "pack", "cancelled")
+            return _cancelled(logs, source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if code != 0:
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, "icepack failed", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        if not bin_path.exists():
+            await _stage(on_stage, "pack", "error")
+            return _failed(logs, "icepack did not write top.bin", source_map=vhdl_source_map, top=top, board=board.id, limits=board.limits)
+        await _stage(on_stage, "pack", "done")
 
     floorplan_data = None
     if asc_path.exists():

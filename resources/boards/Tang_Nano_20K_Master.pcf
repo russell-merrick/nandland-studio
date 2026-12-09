@@ -1,0 +1,33 @@
+# Sipeed Tang Nano 20K (Gowin GW2AR-LV18QN88C8/I7) Master Pinout
+
+# Master Clock (27 MHz)
+set_io i_Clk 4
+
+# 6 Onboard LEDs (Active Low)
+set_io o_LED_1 15
+set_io o_LED_2 16
+set_io o_LED_3 17
+set_io o_LED_4 18
+set_io o_LED_5 19
+set_io o_LED_6 20
+
+# 2 Onboard Pushbuttons (Active High)
+set_io i_Switch_1 88
+set_io i_Switch_2 87
+
+# UART (USB-C BL616 Bridge)
+set_io o_UART_TX 69
+set_io i_UART_RX 70
+
+# WS2812 RGB LED Data
+set_io o_WS2812 79
+
+# General Purpose I/O Header
+set_io io_GPIO_1 25
+set_io io_GPIO_2 26
+set_io io_GPIO_3 27
+set_io io_GPIO_4 28
+set_io io_GPIO_5 29
+set_io io_GPIO_6 30
+set_io io_GPIO_7 31
+set_io io_GPIO_8 41

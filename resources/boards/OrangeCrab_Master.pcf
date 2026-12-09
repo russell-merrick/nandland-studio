@@ -1,0 +1,23 @@
+# GsD OrangeCrab r0.2 (Lattice ECP5 LFE5U-25F-8MG285C) Master Pinout
+
+# Master Clock (48 MHz)
+set_io i_Clk A9
+
+# Onboard RGB LED (Active Low: o_LED_1 = Red, o_LED_2 = Green, o_LED_3 = Blue)
+set_io o_LED_1 K4
+set_io o_LED_2 M3
+set_io o_LED_3 J3
+
+# User Pushbutton (Active Low)
+set_io i_Switch_1 J17
+
+# Feather GPIO / UART
+set_io o_UART_TX N17
+set_io i_UART_RX M18
+set_io io_GPIO_5 B10
+set_io io_GPIO_6 B9
+set_io io_GPIO_9 C8
+set_io io_GPIO_10 B8
+set_io io_GPIO_11 A8
+set_io io_GPIO_12 H2
+set_io io_GPIO_13 J2

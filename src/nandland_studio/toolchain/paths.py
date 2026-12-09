@@ -195,3 +195,17 @@ def tool_env() -> dict[str, str]:
 
 def missing_tools(names: tuple[str, ...] = ("yosys", "ghdl", "nextpnr-ice40", "icepack", "icetime")) -> list[str]:
     return [name for name in names if not tool_path(name).exists()]
+
+
+def missing_tools_for_family(family: str, *, language: str = "verilog") -> list[str]:
+    base = ["yosys"]
+    if language == "vhdl":
+        base.append("ghdl")
+    fam = (family or "ice40").lower()
+    if fam == "ecp5":
+        base.extend(["nextpnr-ecp5", "ecppack"])
+    elif fam == "gowin":
+        base.extend(["nextpnr-himbaechel", "gowin_pack"])
+    else:
+        base.extend(["nextpnr-ice40", "icepack", "icetime"])
+    return missing_tools(tuple(base))

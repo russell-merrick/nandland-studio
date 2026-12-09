@@ -52,7 +52,7 @@ from nandland_studio.toolchain.pcf_filter import (
 from nandland_studio.toolchain.runner import build_project, simulate_project
 from nandland_studio.updater import check_for_update, download_and_launch_installer
 
-_NAME = re.compile(r"^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl|pcf)$")
+_NAME = re.compile(r"^[A-Za-z_][\w.\-]*\.(?:v|sv|vhd|vhdl|pcf|lpf|cst)$")
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "testserver"}
 _PULLUP_PREFIXES = ("i_switch_", "io_pmod_", "i_uart_rx")
 _TEMPLATE_TITLES = {
@@ -788,14 +788,23 @@ def project_files(body: ProjectRequest) -> dict:
         for path in sorted(root.iterdir()):
             if path.is_file() and _NAME.fullmatch(path.name):
                 files.append({"name": path.name, "bytes": path.stat().st_size})
-        bin_path = build_dir(proj) / "top.bin"
+        meta = _load_meta(proj)
+        profile = _resolve_board(meta["board"])
+        bin_path = build_dir(proj) / profile.bitstream_filename
+        if not bin_path.is_file():
+            for alt in ("top.bin", "top.bit", "top.fs"):
+                cand = build_dir(proj) / alt
+                if cand.is_file():
+                    bin_path = cand
+                    break
         has_bin = bin_path.is_file()
         return {
             "files": files,
             "project": proj,
             "projects": _list_projects(),
-            "meta": _load_meta(proj),
+            "meta": meta,
             "has_bitstream": has_bin,
+            "bin_file": bin_path.name if has_bin else profile.bitstream_filename,
             "bin_size": bin_path.stat().st_size if has_bin else 0,
         }
 
@@ -990,9 +999,11 @@ async def api_flash(body: FlashRequest | None = None) -> dict:
     bitstream_path: Path | None = None
     bitstream_bytes = b""
     if req.action == "program":
-        name = req.bin_file or "top.bin"
-        if Path(name).name != name or not name.endswith(".bin"):
-            raise HTTPException(status_code=400, detail="bin_file must be a file name inside the build directory")
+        name = req.bin_file or profile.bitstream_filename
+        if name == "top.bin" and not (bdir / name).exists() and (bdir / profile.bitstream_filename).exists():
+            name = profile.bitstream_filename
+        if Path(name).name != name or not name.endswith((".bin", ".bit", ".fs")):
+            raise HTTPException(status_code=400, detail="bin_file must be a bitstream file name inside the build directory")
         path = (bdir / name).resolve()
         try:
             path.relative_to(bdir)
