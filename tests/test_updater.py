@@ -113,3 +113,93 @@ def test_check_for_update_handles_offline(monkeypatch: pytest.MonkeyPatch) -> No
 def test_download_rejects_untrusted_host() -> None:
     with pytest.raises(ValueError, match="untrusted host"):
         updater.download_and_launch_installer("https://example.com/Setup.exe", "Setup.exe")
+
+
+def test_should_start_maximized_reads_chromium_app_window_placement(tmp_path) -> None:
+    import json
+
+    from nandland_studio import main as studio_main
+
+    # First launch (no Preferences file) -> maximized
+    assert studio_main._should_start_maximized(tmp_path) is True
+
+    prefs_path = tmp_path / "Default" / "Preferences"
+    prefs_path.parent.mkdir(parents=True)
+
+    # app_window_placement takes precedence over window_placement
+    prefs_path.write_text(
+        json.dumps(
+            {
+                "browser": {
+                    "window_placement": {"maximized": False},
+                    "app_window_placement": {"127.0.0.1_/": {"maximized": True}},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert studio_main._should_start_maximized(tmp_path) is True
+
+    # Respects user explicitly un-maximizing the app window
+    prefs_path.write_text(
+        json.dumps(
+            {
+                "browser": {
+                    "app_window_placement": {"127.0.0.1_/": {"maximized": False}},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert studio_main._should_start_maximized(tmp_path) is False
+
+    # Falls back to window_placement_popup / window_placement
+    prefs_path.write_text(
+        json.dumps({"browser": {"window_placement_popup": {"maximized": True}}}),
+        encoding="utf-8",
+    )
+    assert studio_main._should_start_maximized(tmp_path) is True
+
+    prefs_path.write_text(
+        json.dumps({"browser": {"window_placement": {"maximized": False}}}),
+        encoding="utf-8",
+    )
+    assert studio_main._should_start_maximized(tmp_path) is False
+
+
+def test_launch_studio_browser_maximizes_on_windows(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from nandland_studio import main as studio_main
+
+    captured: dict = {}
+    maximized_pids: list[int] = []
+
+    class DummyProc:
+        pid = 4242
+
+    def fake_popen(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return DummyProc()
+
+    monkeypatch.setattr(studio_main, "_browser_profile_dir", lambda: tmp_path)
+    monkeypatch.setattr(studio_main.sys, "platform", "win32")
+    monkeypatch.setattr(studio_main.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(studio_main, "_maximize_browser_window_win32", lambda pid: maximized_pids.append(pid))
+
+    class ImmediateThread:
+        def __init__(self, target, args=(), daemon=True):
+            self._target = target
+            self._args = args
+            self.daemon = daemon
+
+        def start(self):
+            self._target(*self._args)
+
+    monkeypatch.setattr(studio_main.threading, "Thread", ImmediateThread)
+
+    studio_main._launch_studio_browser("msedge.exe", "http://127.0.0.1:8420")
+    assert "--start-maximized" in captured["args"]
+    si = captured["kwargs"].get("startupinfo")
+    assert si is not None
+    assert si.wShowWindow == 3
+    assert maximized_pids == [4242]

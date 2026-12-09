@@ -126,15 +126,9 @@ def open_studio_window(url: str, *, app_mode: bool = True) -> None:
     if app_mode:
         browser = _find_chromium_browser()
         if browser:
-            from nandland_studio.main import _studio_browser_args
+            from nandland_studio.main import _launch_studio_browser
 
-            args = _studio_browser_args(browser, url)
-            kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-            if sys.platform == "win32":
-                kwargs["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-            else:
-                kwargs["start_new_session"] = True
-            subprocess.Popen(args, **kwargs)
+            _launch_studio_browser(browser, url, detached=True)
             return
     webbrowser.open(url)
 

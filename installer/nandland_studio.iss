@@ -56,10 +56,25 @@ Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   ResultCode: Integer;
+  PsCmd: String;
 begin
+  // Close any open Nandland Studio browser app window (isolated browser-profile only,
+  // never touching the user's normal Edge/Chrome windows) gracefully first so window
+  // state is saved cleanly, then force-close if it does not exit.
+  PsCmd :=
+    '-NoProfile -NonInteractive -WindowStyle Hidden -Command "' +
+    '$p = Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq ''msedge.exe'' -or $_.Name -eq ''chrome.exe'') -and $_.CommandLine -like ''*NandlandStudio*browser-profile*'' }; ' +
+    'if ($p) { ' +
+    '$ids = @($p.ProcessId); ' +
+    'foreach ($id in $ids) { $gp = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($gp -and $gp.MainWindowHandle -ne 0) { $null = $gp.CloseMainWindow() } }; ' +
+    'for ($i = 0; $i -lt 12; $i++) { if (-not (Get-Process -Id $ids -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 150 }; ' +
+    'Get-Process -Id $ids -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue ' +
+    '}"';
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), PsCmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+
   // Windowless NandlandStudio.exe cannot be closed via Restart Manager WM_CLOSE,
   // so terminate any running instance cleanly before overwriting files.
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Sleep(800);
+  Sleep(500);
   Result := '';
 end;

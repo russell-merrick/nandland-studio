@@ -113,17 +113,33 @@ def _should_start_maximized(profile: Path) -> bool:
         import json
 
         prefs = json.loads(prefs_path.read_text(encoding="utf-8", errors="replace"))
-        wp = prefs.get("browser", {}).get("window_placement")
-        if isinstance(wp, dict) and "maximized" in wp:
-            return bool(wp["maximized"])
+        browser = prefs.get("browser")
+        if isinstance(browser, dict):
+            # Chromium stores --app= window placement under app_window_placement (keyed by app/host)
+            # or window_placement_<app> rather than browser.window_placement.
+            app_wp = browser.get("app_window_placement")
+            if isinstance(app_wp, dict):
+                for key, val in app_wp.items():
+                    if ("127.0.0.1" in key or "localhost" in key) and isinstance(val, dict) and "maximized" in val:
+                        return bool(val["maximized"])
+                for val in app_wp.values():
+                    if isinstance(val, dict) and "maximized" in val:
+                        return bool(val["maximized"])
+            for key, val in browser.items():
+                if key.startswith("window_placement_") and isinstance(val, dict) and "maximized" in val:
+                    return bool(val["maximized"])
+            wp = browser.get("window_placement")
+            if isinstance(wp, dict) and "maximized" in wp:
+                return bool(wp["maximized"])
     except Exception:
         pass
     return True
 
 
-def _studio_browser_args(exe: str, url: str) -> list[str]:
+def _studio_browser_args(exe: str, url: str, *, start_max: bool | None = None) -> list[str]:
     profile = _browser_profile_dir()
-    start_max = _should_start_maximized(profile)
+    if start_max is None:
+        start_max = _should_start_maximized(profile)
     profile.mkdir(parents=True, exist_ok=True)
     args = [
         exe,
@@ -136,6 +152,97 @@ def _studio_browser_args(exe: str, url: str) -> list[str]:
     if start_max:
         args.append("--start-maximized")
     return args
+
+
+def _maximize_browser_window_win32(pid: int, timeout_s: float = 5.0) -> None:
+    """Force-maximize a newly launched Windows Chromium --app= window via Win32.
+
+    Edge/Chrome frequently ignore --start-maximized for --app= windows on Windows,
+    so once the main browser window appears we send SW_MAXIMIZE directly.
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        import time
+
+        user32 = ctypes.windll.user32
+        SW_MAXIMIZE = 3
+        GW_OWNER = 4
+
+        class RECT(ctypes.Structure):
+            _fields_ = [
+                ("left", ctypes.c_long),
+                ("top", ctypes.c_long),
+                ("right", ctypes.c_long),
+                ("bottom", ctypes.c_long),
+            ]
+
+        enum_proc_type = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+        def find_window() -> int | None:
+            found: list[int] = []
+
+            def cb(hwnd: int, _lparam: int) -> bool:
+                if not user32.IsWindowVisible(hwnd):
+                    return True
+                if user32.GetWindow(hwnd, GW_OWNER):
+                    return True
+                proc_id = wintypes.DWORD()
+                user32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+                if proc_id.value != pid:
+                    return True
+                rect = RECT()
+                if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                    if (rect.right - rect.left) > 100 and (rect.bottom - rect.top) > 100:
+                        found.append(hwnd)
+                        return False
+                return True
+
+            user32.EnumWindows(enum_proc_type(cb), 0)
+            return found[0] if found else None
+
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            hwnd = find_window()
+            if hwnd is not None:
+                if not user32.IsZoomed(hwnd):
+                    user32.ShowWindow(hwnd, SW_MAXIMIZE)
+                user32.SetForegroundWindow(hwnd)
+                return
+            time.sleep(0.1)
+    except Exception:
+        pass
+
+
+def _launch_studio_browser(exe: str, url: str, *, detached: bool = False) -> subprocess.Popen:
+    profile = _browser_profile_dir()
+    start_max = _should_start_maximized(profile)
+    args = _studio_browser_args(exe, url, start_max=start_max)
+    kwargs: dict = {}
+    if detached:
+        kwargs["stdin"] = subprocess.DEVNULL
+        kwargs["stdout"] = subprocess.DEVNULL
+        kwargs["stderr"] = subprocess.DEVNULL
+    if sys.platform == "win32":
+        if detached:
+            kwargs["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+        if start_max:
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = 3  # SW_MAXIMIZE
+            kwargs["startupinfo"] = startupinfo
+    elif detached or sys.platform.startswith("linux"):
+        kwargs["start_new_session"] = True
+    proc = subprocess.Popen(args, **kwargs)
+    if sys.platform == "win32" and start_max:
+        threading.Thread(
+            target=_maximize_browser_window_win32,
+            args=(proc.pid,),
+            daemon=not detached,
+        ).start()
+    return proc
 
 
 def _open_studio_window(url: str) -> None:
@@ -151,7 +258,7 @@ def _open_studio_window(url: str) -> None:
         for exe in candidates:
             if exe.is_file():
                 try:
-                    subprocess.Popen(_studio_browser_args(str(exe), url))
+                    _launch_studio_browser(str(exe), url)
                     return
                 except OSError:
                     pass
@@ -159,7 +266,7 @@ def _open_studio_window(url: str) -> None:
             found = shutil.which(name)
             if found:
                 try:
-                    subprocess.Popen(_studio_browser_args(found, url))
+                    _launch_studio_browser(found, url)
                     return
                 except OSError:
                     pass
@@ -168,7 +275,7 @@ def _open_studio_window(url: str) -> None:
             found = shutil.which(name)
             if found:
                 try:
-                    subprocess.Popen(_studio_browser_args(found, url), start_new_session=True)
+                    _launch_studio_browser(found, url)
                     return
                 except OSError:
                     pass

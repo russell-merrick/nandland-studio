@@ -5353,6 +5353,11 @@ async function applyUpdate() {
     if (res.installing) {
       if (statusEl) statusEl.textContent = "Installing update — Studio will restart shortly…";
       showToast("Installing update… Studio will restart automatically.");
+      setTimeout(() => {
+        try {
+          window.close();
+        } catch (_) {}
+      }, 350);
     } else if (res.asset_url || res.release_url) {
       window.open(res.asset_url || res.release_url, "_blank", "noopener,noreferrer");
       if (applyBtn) {
