@@ -5347,7 +5347,7 @@ async function checkUpdates(force = false) {
   } catch (_err) {
     if (force) {
       renderUpdateStatus(
-        { ok: false, current_version: latestUpdateInfo?.current_version || "0.2.6" },
+        { ok: false, current_version: latestUpdateInfo?.current_version || "0.3.0" },
         false,
       );
       showToast("Could not check for updates.");
