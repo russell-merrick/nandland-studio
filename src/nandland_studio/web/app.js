@@ -2648,18 +2648,22 @@ function renderTemplateModalList() {
   const list = document.getElementById("tpl-modal-list");
   list.innerHTML = "";
 
+  const isGoBoard = (currentBoard || "goboard") === "goboard";
   const forLang = availableTemplates.filter((t) => t.language === templateModalLang);
   const tutorials = forLang.filter((t) => t.category === "tutorial");
   const starters = forLang.filter((t) => t.category !== "tutorial");
+  const isBlinky = (t) => t.id === "blinky_verilog" || t.id === "blinky_vhdl" || t.id === "blinky_verilog_tb" || t.id === "blinky_vhdl_tb";
 
-  const makeCard = (t) => {
+  const makeCard = (t, { locked = false } = {}) => {
     const card = document.createElement("div");
     card.setAttribute("role", "button");
-    card.tabIndex = 0;
-    card.className = "tpl-card";
+    card.tabIndex = locked ? -1 : 0;
+    card.className = locked ? "tpl-card locked" : "tpl-card";
+    if (locked) card.setAttribute("aria-disabled", "true");
     const fileCount = (t.files && t.files.length) || 1;
     const pillClass = t.has_build && t.has_sim ? "both" : t.has_sim ? "sim" : "";
     const pillText = t.has_build && t.has_sim ? "Build + Sim" : t.has_sim ? "Sim" : "Build";
+    const boardBadgeHtml = locked ? `<span class="tpl-pill goboard-only">Go Board</span>` : "";
     const lessonHtml = t.lesson_url
       ? `<a class="tpl-lesson-link" href="${escapeHtml(t.lesson_url)}" target="_blank" rel="noopener noreferrer">
            <span>Read lesson on Nandland</span>
@@ -2671,6 +2675,7 @@ function renderTemplateModalList() {
       <div class="tpl-card-head">
         <strong>${escapeHtml(t.title)}</strong>
         <span class="tpl-pill ${pillClass}">${pillText}</span>
+        ${boardBadgeHtml}
         <span class="tpl-meta">${fileCount} ${fileCount === 1 ? "file" : "files"}</span>
       </div>
       <p class="tpl-card-desc">${escapeHtml(desc)}</p>
@@ -2678,34 +2683,51 @@ function renderTemplateModalList() {
     `;
     const link = card.querySelector(".tpl-lesson-link");
     if (link) link.addEventListener("click", (e) => e.stopPropagation());
-    card.onclick = () => {
-      closeTemplateModal();
-      loadTemplateById(t.id);
-    };
-    card.onkeydown = (e) => {
-      if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".tpl-lesson-link")) {
-        e.preventDefault();
+    if (!locked) {
+      card.onclick = () => {
         closeTemplateModal();
         loadTemplateById(t.id);
-      }
-    };
+      };
+      card.onkeydown = (e) => {
+        if ((e.key === "Enter" || e.key === " ") && !e.target.closest(".tpl-lesson-link")) {
+          e.preventDefault();
+          closeTemplateModal();
+          loadTemplateById(t.id);
+        }
+      };
+    }
     return card;
   };
 
-  for (const t of tutorials) list.appendChild(makeCard(t));
+  if (isGoBoard) {
+    for (const t of tutorials) list.appendChild(makeCard(t));
 
-  if (starters.length) {
-    const details = document.createElement("details");
-    details.className = "tpl-starters-toggle";
-    if (!tutorials.length) details.open = true;
-    const summary = document.createElement("summary");
-    summary.textContent = "Quick starter files";
-    details.appendChild(summary);
-    const wrap = document.createElement("div");
-    wrap.className = "tpl-starters-grid";
-    for (const t of starters) wrap.appendChild(makeCard(t));
-    details.appendChild(wrap);
-    list.appendChild(details);
+    if (starters.length) {
+      const details = document.createElement("details");
+      details.className = "tpl-starters-toggle";
+      if (!tutorials.length) details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = "Quick starter files";
+      details.appendChild(summary);
+      const wrap = document.createElement("div");
+      wrap.className = "tpl-starters-grid";
+      for (const t of starters) wrap.appendChild(makeCard(t));
+      details.appendChild(wrap);
+      list.appendChild(details);
+    }
+  } else {
+    const blinkyCards = starters.filter(isBlinky);
+    for (const t of blinkyCards) list.appendChild(makeCard(t));
+
+    const banner = document.createElement("div");
+    banner.className = "tpl-goboard-banner";
+    banner.innerHTML = `
+      <span>The 10 guided tutorials below are built for the <strong>Nandland Go Board</strong> (4 switches, 4 LEDs, two 7-segment displays, and VGA).</span>
+      <a href="https://nandland.com/the-go-board/" target="_blank" rel="noopener noreferrer">Get a Go Board &rarr;</a>
+    `;
+    list.appendChild(banner);
+
+    for (const t of tutorials) list.appendChild(makeCard(t, { locked: true }));
   }
 }
 

@@ -1807,6 +1807,45 @@ main { flex: 1; display: flex; min-height: 0; min-width: 0; }
   border-color: var(--amber);
   background: color-mix(in srgb, var(--amber) 5%, var(--console));
 }
+.tpl-card.locked {
+  opacity: 0.46;
+  cursor: not-allowed;
+}
+.tpl-card.locked:hover {
+  border-color: var(--line);
+  background: var(--console);
+}
+.tpl-pill.goboard-only {
+  color: var(--amber-2);
+  border-color: color-mix(in srgb, var(--amber) 40%, var(--line));
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
+}
+.tpl-goboard-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.75rem;
+  margin: 0.25rem 0;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--line));
+  background: color-mix(in srgb, var(--amber) 8%, var(--panel));
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.tpl-goboard-banner strong {
+  color: var(--text);
+}
+.tpl-goboard-banner a {
+  color: var(--amber-2);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tpl-goboard-banner a:hover {
+  text-decoration: underline;
+}
 .tpl-card-head {
   display: flex;
   align-items: center;

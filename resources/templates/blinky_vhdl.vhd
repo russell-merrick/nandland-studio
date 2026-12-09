@@ -1,5 +1,5 @@
--- Go Board blinky in VHDL-2008.
--- i_Clk is the onboard 25 MHz oscillator. This package has no PLL.
+-- LED blinky starter in VHDL-2008.
+-- Divides the onboard clock (i_Clk) to blink o_LED_1. Works on all supported boards.
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;

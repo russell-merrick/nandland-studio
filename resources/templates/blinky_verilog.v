@@ -1,5 +1,5 @@
-// Go Board blinky. i_Clk is the onboard 25 MHz oscillator (pin 15).
-// The VQ100 package has no PLL; divide this clock in logic.
+// LED blinky starter. Divides the onboard clock (i_Clk) to blink o_LED_1.
+// Works out of the box on all supported boards.
 module top (
     input  wire i_Clk,
     output reg  o_LED_1
