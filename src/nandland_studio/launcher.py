@@ -124,12 +124,10 @@ def _find_chromium_browser() -> str | None:
 
 def open_studio_window(url: str, *, app_mode: bool = True) -> None:
     if app_mode:
-        browser = _find_chromium_browser()
-        if browser:
-            from nandland_studio.main import _launch_studio_browser
+        from nandland_studio.main import _open_studio_window
 
-            _launch_studio_browser(browser, url, detached=True)
-            return
+        _open_studio_window(url, detached=True)
+        return
     webbrowser.open(url)
 
 

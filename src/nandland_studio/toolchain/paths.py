@@ -139,13 +139,39 @@ def find_optional_tool(name: str) -> Path | None:
     return Path(found) if found else None
 
 
+def clean_subprocess_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Return an environment stripped of PyInstaller's bundled library path on Linux.
+
+    PyInstaller sets LD_LIBRARY_PATH to _MEIPASS (_internal) and saves the original
+    value in LD_LIBRARY_PATH_ORIG. External binaries (oss-cad-suite tools, browsers)
+    must not load PyInstaller's host-bundled shared libraries (e.g. libtinfo.so.6),
+    which can require a newer GLIBC than the user's system provides.
+    """
+    env = dict(base) if base is not None else os.environ.copy()
+    if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
+        if "LD_LIBRARY_PATH_ORIG" in env:
+            orig = env["LD_LIBRARY_PATH_ORIG"]
+            if orig:
+                env["LD_LIBRARY_PATH"] = orig
+            else:
+                env.pop("LD_LIBRARY_PATH", None)
+        elif "LD_LIBRARY_PATH" in env:
+            meipass = str(getattr(sys, "_MEIPASS", ""))
+            kept = [p for p in env["LD_LIBRARY_PATH"].split(os.pathsep) if p and p != meipass]
+            if kept:
+                env["LD_LIBRARY_PATH"] = os.pathsep.join(kept)
+            else:
+                env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
 def tool_env() -> dict[str, str]:
     root = toolchain_root()
     bins = [root / "bin"]
     ghdl_bin = root / "ghdl" / "bin"
     if ghdl_bin.is_dir():
         bins.insert(0, ghdl_bin)
-    env = os.environ.copy()
+    env = clean_subprocess_env()
     env["PATH"] = os.pathsep.join(str(path) for path in bins) + os.pathsep + env.get("PATH", "")
     share = root / "share"
     env["YOSYS_DATDIR"] = str(share / "yosys")

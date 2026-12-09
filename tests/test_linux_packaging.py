@@ -64,3 +64,67 @@ def test_build_linux_tarball(tmp_path: Path) -> None:
     assert "Nandland-Studio-Linux-x64/nandland-studio.desktop" in names
     assert "Nandland-Studio-Linux-x64/99-nandland-studio.rules" in names
     assert "Nandland-Studio-Linux-x64/nandland-studio.png" in names
+
+
+def test_clean_subprocess_env_strips_pyinstaller_ld_library_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(paths.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(paths.sys, "_MEIPASS", "/opt/nandland-studio/_internal", raising=False)
+    monkeypatch.setattr(paths.sys, "platform", "linux")
+
+    # Restores LD_LIBRARY_PATH_ORIG when present and non-empty
+    env = paths.clean_subprocess_env(
+        {
+            "LD_LIBRARY_PATH": "/opt/nandland-studio/_internal:/usr/local/lib",
+            "LD_LIBRARY_PATH_ORIG": "/usr/local/lib",
+        }
+    )
+    assert env["LD_LIBRARY_PATH"] == "/usr/local/lib"
+
+    # Unsets LD_LIBRARY_PATH when LD_LIBRARY_PATH_ORIG is empty
+    env2 = paths.clean_subprocess_env(
+        {
+            "LD_LIBRARY_PATH": "/opt/nandland-studio/_internal",
+            "LD_LIBRARY_PATH_ORIG": "",
+        }
+    )
+    assert "LD_LIBRARY_PATH" not in env2
+
+    # Strips _MEIPASS even if LD_LIBRARY_PATH_ORIG is absent
+    env3 = paths.clean_subprocess_env({"LD_LIBRARY_PATH": "/opt/nandland-studio/_internal"})
+    assert "LD_LIBRARY_PATH" not in env3
+
+
+def test_linux_open_studio_window_uses_chromeless_firefox(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from nandland_studio import main as studio_main
+
+    captured: dict = {}
+
+    def fake_which(name: str):
+        return "/usr/bin/firefox" if name == "firefox" else None
+
+    def fake_popen(args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return object()
+
+    monkeypatch.setattr(studio_main.sys, "platform", "linux")
+    monkeypatch.setattr(studio_main.shutil, "which", fake_which)
+    monkeypatch.setattr(studio_main, "_find_flatpak_chromium", lambda: None)
+    monkeypatch.setattr(studio_main, "_firefox_profile_dir", lambda _exe: tmp_path / "ff-profile")
+    monkeypatch.setattr(studio_main.subprocess, "Popen", fake_popen)
+
+    studio_main._open_studio_window("http://127.0.0.1:8420")
+
+    args = captured["args"]
+    assert args[0] == "/usr/bin/firefox"
+    assert "--profile" in args
+    assert "--no-remote" in args
+    assert "--new-window" in args
+    assert "http://127.0.0.1:8420" in args
+
+    profile = tmp_path / "ff-profile"
+    assert (profile / "user.js").is_file()
+    assert "toolkit.legacyUserProfileCustomizations.stylesheets" in (profile / "user.js").read_text(encoding="utf-8")
+    css = (profile / "chrome" / "userChrome.css").read_text(encoding="utf-8")
+    assert "#TabsToolbar" in css
+    assert "#nav-bar" in css

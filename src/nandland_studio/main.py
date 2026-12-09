@@ -13,7 +13,7 @@ import webbrowser
 from pathlib import Path
 
 from nandland_studio import __version__
-from nandland_studio.toolchain.paths import build_dir, data_root
+from nandland_studio.toolchain.paths import build_dir, clean_subprocess_env, data_root
 from nandland_studio.toolchain.runner import build_project, simulate_project
 
 
@@ -216,11 +216,101 @@ def _maximize_browser_window_win32(pid: int, timeout_s: float = 5.0) -> None:
         pass
 
 
+def _firefox_profile_dir(firefox_exe: str) -> Path:
+    """Return an isolated Firefox app profile dir (Snap-safe on Ubuntu)."""
+    home = Path.home()
+    snap_common = home / "snap" / "firefox" / "common"
+    is_snap = "/snap/" in firefox_exe or snap_common.is_dir()
+    if not is_snap:
+        try:
+            is_snap = "/snap/" in str(Path(firefox_exe).resolve())
+        except OSError:
+            pass
+    if is_snap and snap_common.is_dir():
+        return snap_common / "nandland-studio-profile"
+    return data_root() / "firefox-profile"
+
+
+def _prepare_firefox_app_profile(profile: Path) -> Path:
+    """Create/update a chromeless Firefox profile (no URL bar, tab bar, or bookmarks bar)."""
+    chrome_dir = profile / "chrome"
+    chrome_dir.mkdir(parents=True, exist_ok=True)
+    user_js = (
+        'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n'
+        'user_pref("browser.tabs.inTitlebar", 0);\n'
+        'user_pref("browser.shell.checkDefaultBrowser", false);\n'
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");\n'
+        'user_pref("browser.aboutwelcome.enabled", false);\n'
+        'user_pref("datareporting.policy.firstRunURL", "");\n'
+        'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);\n'
+        'user_pref("browser.toolbars.bookmarks.visibility", "never");\n'
+    )
+    user_chrome = (
+        "/* Chromeless app window for Nandland Studio */\n"
+        "#TabsToolbar,\n"
+        "#nav-bar,\n"
+        "#PersonalToolbar,\n"
+        "#toolbar-menubar,\n"
+        "#sidebar-box,\n"
+        "#sidebar-splitter {\n"
+        "  visibility: collapse !important;\n"
+        "  display: none !important;\n"
+        "}\n"
+        "#navigator-toolbox {\n"
+        "  border: none !important;\n"
+        "}\n"
+    )
+    (profile / "user.js").write_text(user_js, encoding="utf-8")
+    (chrome_dir / "userChrome.css").write_text(user_chrome, encoding="utf-8")
+    return profile
+
+
+def _find_flatpak_chromium() -> str | None:
+    """Return the Flatpak app ID of an installed Chromium browser on Linux, if any."""
+    if not shutil.which("flatpak"):
+        return None
+    roots = [
+        Path("/var/lib/flatpak/app"),
+        Path.home() / ".local" / "share" / "flatpak" / "app",
+    ]
+    for app_id in (
+        "com.google.Chrome",
+        "org.chromium.Chromium",
+        "com.brave.Browser",
+        "com.microsoft.Edge",
+    ):
+        if any((root / app_id).is_dir() for root in roots):
+            return app_id
+    return None
+
+
+def _launch_firefox_app(firefox_exe: str, url: str, *, detached: bool = False) -> subprocess.Popen:
+    profile = _prepare_firefox_app_profile(_firefox_profile_dir(firefox_exe))
+    args = [
+        firefox_exe,
+        "--profile",
+        str(profile),
+        "--no-remote",
+        "--new-window",
+        "--class",
+        "nandland-studio",
+        url,
+    ]
+    kwargs: dict = {"env": clean_subprocess_env(), "start_new_session": True}
+    if detached:
+        kwargs["stdin"] = subprocess.DEVNULL
+        kwargs["stdout"] = subprocess.DEVNULL
+        kwargs["stderr"] = subprocess.DEVNULL
+    return subprocess.Popen(args, **kwargs)
+
+
 def _launch_studio_browser(exe: str, url: str, *, detached: bool = False) -> subprocess.Popen:
     profile = _browser_profile_dir()
     start_max = _should_start_maximized(profile)
     args = _studio_browser_args(exe, url, start_max=start_max)
     kwargs: dict = {}
+    if sys.platform.startswith("linux"):
+        kwargs["env"] = clean_subprocess_env()
     if detached:
         kwargs["stdin"] = subprocess.DEVNULL
         kwargs["stdout"] = subprocess.DEVNULL
@@ -245,8 +335,8 @@ def _launch_studio_browser(exe: str, url: str, *, detached: bool = False) -> sub
     return proc
 
 
-def _open_studio_window(url: str) -> None:
-    """Open Nandland Studio as an isolated app window in Chrome/Edge/Chromium, or fall back to default browser."""
+def _open_studio_window(url: str, *, detached: bool = False) -> None:
+    """Open Nandland Studio as an isolated app window in Chrome/Edge/Chromium/Firefox, or fall back to default browser."""
     if sys.platform == "win32":
         candidates = [
             Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
@@ -258,7 +348,7 @@ def _open_studio_window(url: str) -> None:
         for exe in candidates:
             if exe.is_file():
                 try:
-                    _launch_studio_browser(str(exe), url)
+                    _launch_studio_browser(str(exe), url, detached=detached)
                     return
                 except OSError:
                     pass
@@ -266,16 +356,54 @@ def _open_studio_window(url: str) -> None:
             found = shutil.which(name)
             if found:
                 try:
-                    _launch_studio_browser(found, url)
+                    _launch_studio_browser(found, url, detached=detached)
                     return
                 except OSError:
                     pass
     elif sys.platform.startswith("linux"):
-        for name in ("google-chrome", "chromium", "chromium-browser", "chrome", "brave-browser", "microsoft-edge"):
+        for name in (
+            "google-chrome",
+            "google-chrome-stable",
+            "chromium",
+            "chromium-browser",
+            "chrome",
+            "brave-browser",
+            "microsoft-edge",
+            "microsoft-edge-stable",
+        ):
             found = shutil.which(name)
             if found:
                 try:
-                    _launch_studio_browser(found, url)
+                    _launch_studio_browser(found, url, detached=detached)
+                    return
+                except OSError:
+                    pass
+        flatpak_app = _find_flatpak_chromium()
+        if flatpak_app:
+            try:
+                fp_args = [
+                    "flatpak",
+                    "run",
+                    flatpak_app,
+                    f"--app={url}",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--start-maximized",
+                ]
+                fp_kwargs: dict = {"env": clean_subprocess_env(), "start_new_session": True}
+                if detached:
+                    fp_kwargs["stdin"] = subprocess.DEVNULL
+                    fp_kwargs["stdout"] = subprocess.DEVNULL
+                    fp_kwargs["stderr"] = subprocess.DEVNULL
+                subprocess.Popen(fp_args, **fp_kwargs)
+                return
+            except OSError:
+                pass
+        for ff in ("firefox", "firefox-esr"):
+            found = shutil.which(ff)
+            if found:
+                try:
+                    _launch_firefox_app(found, url, detached=detached)
                     return
                 except OSError:
                     pass

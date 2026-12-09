@@ -28,7 +28,7 @@ jobs:
           - os: macos-latest
             target: darwin-arm64
             artifact: Nandland-Studio-macOS-AppleSilicon.zip
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: linux-x64
             artifact: Nandland-Studio-Linux-x64
     steps:
