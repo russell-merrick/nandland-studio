@@ -1,0 +1,22 @@
+# GsD ButterStick r1.0 (Lattice ECP5 LFE5UM5G-85F-8BG381C) Master Pinout
+
+# Master Clock (30 MHz)
+set_io i_Clk B12
+
+# 7 Onboard User LEDs
+set_io o_LED_1 C13
+set_io o_LED_2 D12
+set_io o_LED_3 U2
+set_io o_LED_4 T3
+set_io o_LED_5 D13
+set_io o_LED_6 E13
+set_io o_LED_7 C16
+
+# RGB LED Color Bus (R, G, B)
+set_io o_LED_R T1
+set_io o_LED_G R1
+set_io o_LED_B U1
+
+# 2 Onboard Pushbuttons (Active Low)
+set_io i_Switch_1 U16
+set_io i_Switch_2 T17

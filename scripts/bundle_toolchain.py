@@ -199,7 +199,7 @@ def classify(name: str, target: str) -> str | None:
             return f"bin/{filename}"
         if target.startswith("linux") and (_is_shared_lib(lower) or stem.startswith("ghdl")):
             return f"bin/{filename}"
-        if stem in BIN_TOOLS:
+        if stem in BIN_TOOLS or (stem.endswith("-script") and stem[:-7] in BIN_TOOLS):
             return f"bin/{filename}"
         return None
     if target.startswith(("darwin", "linux")) and "libexec" in parts and parts.index("libexec") == len(parts) - 2:
@@ -254,7 +254,9 @@ def classify(name: str, target: str) -> str | None:
         if len(rel) >= 2 and rel[1].lower().startswith("python3"):
             if "site-packages" in [part.lower() for part in rel]:
                 sp_idx = [part.lower() for part in rel].index("site-packages")
-                if sp_idx + 1 < len(rel) and rel[sp_idx + 1].lower().startswith(("apycula", "crc")):
+                if sp_idx + 1 < len(rel) and rel[sp_idx + 1].lower().startswith(
+                    ("apycula", "crc", "fastcrc", "msgpack", "msgspec", "cattrs", "attr", "typing_extensions")
+                ):
                     if lower.endswith(".pyc") or "__pycache__" in [p.lower() for p in rel]:
                         return None
                     return "/".join(rel)
@@ -268,7 +270,7 @@ def classify(name: str, target: str) -> str | None:
     if "share" in parts:
         index = parts.index("share")
         rel = parts[index:]
-        if len(rel) >= 3 and rel[1] == "yosys" and (len(rel) == 3 or rel[2] in {"ice40", "ecp5", "gowin"}):
+        if len(rel) >= 3 and rel[1] == "yosys" and (len(rel) == 3 or rel[2] in {"ice40", "ecp5", "lattice", "gowin"}):
             return "/".join(rel)
         if len(rel) >= 3 and rel[1] == "icebox":
             if any(token in lower for token in DROP_CHIP):
@@ -538,6 +540,11 @@ def prune_windows_dlls(bin_dir: Path) -> None:
         exes.extend(ivl_dir.glob("*.exe"))
         exes.extend(ivl_dir.glob("*.vpi"))
         exes.extend(ivl_dir.glob("*.tgt"))
+    lib_dir = bin_dir.parent / "lib"
+    if lib_dir.is_dir():
+        exes.extend(lib_dir.glob("python*.exe"))
+        exes.extend(lib_dir.glob("python3.*/lib-dynload/*.pyd"))
+        exes.extend(lib_dir.glob("python3.*/lib-dynload/*.dll"))
     keep: set[str] = set()
     queue = []
     for exe in exes:
@@ -663,6 +670,12 @@ def bundle(target: str, cache: Path, dest: Path, force: bool) -> None:
         raise SystemExit("Toolchain binaries did not run")
     if target == "windows-x64":
         prune_windows_dlls(dest / "bin")
+        # Python 3.8+ on Windows ignores PATH when loading extension DLLs (e.g. _lzma -> liblzma-5.dll in bin/).
+        for sp in (dest / "lib").glob("python3.*/site-packages"):
+            (sp / "sitecustomize.py").write_text(
+                "import os\nfrom pathlib import Path\n_bin = Path(__file__).resolve().parents[3] / 'bin'\nif _bin.is_dir():\n    os.add_dll_directory(str(_bin))\n",
+                encoding="utf-8",
+            )
         if not _versions_ok(dest):
             raise SystemExit("Toolchain broke after DLL pruning")
     log(f"toolchain ready at {dest}")

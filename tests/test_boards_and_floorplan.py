@@ -346,6 +346,7 @@ def test_multifamily_boards_constraints_and_stats():
         "icesugar_pro": ("ecp5", "top.bit"),
         "ulx3s": ("ecp5", "top.bit"),
         "orangecrab": ("ecp5", "top.bit"),
+        "butterstick": ("ecp5", "top.bit"),
         "tang_nano_9k": ("gowin", "top.fs"),
         "tang_nano_20k": ("gowin", "top.fs"),
     }
