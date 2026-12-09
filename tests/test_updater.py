@@ -209,3 +209,38 @@ def test_launch_studio_browser_maximizes_on_windows(monkeypatch: pytest.MonkeyPa
     assert si is not None
     assert si.wShowWindow == 3
     assert maximized_pids == [4242]
+
+
+def test_auto_exit_watcher_lifecycle() -> None:
+    import asyncio
+
+    from nandland_studio.server import AutoExitWatcher, Hub
+
+    async def scenario() -> None:
+        hub = Hub()
+        watcher = AutoExitWatcher(hub, grace_s=0.05)
+        exited: list[bool] = []
+        watcher._trigger_exit = lambda: exited.append(True)  # type: ignore[method-assign]
+        watcher._is_busy = lambda: False  # type: ignore[method-assign]
+
+        # Disabled -> never exits
+        watcher.on_connect()
+        watcher.on_disconnect()
+        await asyncio.sleep(0.08)
+        assert exited == []
+
+        # Enabled, reconnect cancels shutdown (e.g. page refresh)
+        watcher.enabled = True
+        watcher.on_connect()
+        watcher.on_disconnect()
+        await asyncio.sleep(0.02)
+        watcher.on_connect()
+        await asyncio.sleep(0.08)
+        assert exited == []
+
+        # Enabled, disconnect with no reconnect triggers exit
+        watcher.on_disconnect()
+        await asyncio.sleep(0.08)
+        assert exited == [True]
+
+    asyncio.run(scenario())

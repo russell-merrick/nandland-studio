@@ -410,11 +410,17 @@ def _open_studio_window(url: str, *, detached: bool = False) -> None:
     webbrowser.open(url)
 
 
-def serve(port: int, open_browser: bool) -> None:
+def serve(port: int, open_browser: bool, *, auto_exit: bool | None = None) -> None:
     _ensure_stdio()
     import uvicorn
 
-    from nandland_studio.server import app
+    from nandland_studio.server import app, auto_exit as auto_exit_watcher
+
+    if auto_exit is None:
+        auto_exit = open_browser
+    if os.environ.get("NANDLAND_STUDIO_NO_AUTO_EXIT"):
+        auto_exit = False
+    auto_exit_watcher.enabled = bool(auto_exit)
 
     chosen = choose_port(port)
     url = f"http://127.0.0.1:{chosen}"
@@ -430,6 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nandland-studio", description="Nandland Studio")
     parser.add_argument("--port", type=int, default=8420)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--auto-exit", action="store_true", help="Exit automatically when the last browser window closes")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("serve", help="Start the studio (this is the default)")
     build = sub.add_parser("build", help="Synthesize, place, route, and pack HDL files")
@@ -450,7 +457,7 @@ def main(argv: list[str] | None = None) -> int:
         return cli_simulate(args.files, args.top, args.stop_ns)
     if args.command == "flash":
         return cli_flash(args.bin)
-    serve(args.port, open_browser=not args.no_browser)
+    serve(args.port, open_browser=not args.no_browser, auto_exit=True if args.auto_exit else None)
     return 0
 
 

@@ -169,7 +169,57 @@ class BoardMonitor:
             raise
 
 
+class AutoExitWatcher:
+    """Gracefully shut down the local server shortly after the last browser window closes."""
+
+    def __init__(self, hub: Hub, *, grace_s: float = 5.0) -> None:
+        self.hub = hub
+        self.grace_s = grace_s
+        self.enabled = False
+        self.had_client = False
+        self._handle: asyncio.TimerHandle | None = None
+
+    def cancel(self) -> None:
+        if self._handle is not None:
+            self._handle.cancel()
+            self._handle = None
+
+    def on_connect(self) -> None:
+        self.had_client = True
+        self.cancel()
+
+    def on_disconnect(self) -> None:
+        if not self.enabled or not self.had_client or self.hub.clients:
+            return
+        self.cancel()
+        loop = asyncio.get_running_loop()
+        self._handle = loop.call_later(self.grace_s, self._maybe_exit)
+
+    def _is_busy(self) -> bool:
+        return bool(board_monitor.flashing or build_lock.locked())
+
+    def _trigger_exit(self) -> None:
+        import os
+        import signal
+
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+        except Exception:
+            os._exit(0)
+
+    def _maybe_exit(self) -> None:
+        self._handle = None
+        if not self.enabled or self.hub.clients:
+            return
+        if self._is_busy():
+            loop = asyncio.get_running_loop()
+            self._handle = loop.call_later(2.0, self._maybe_exit)
+            return
+        self._trigger_exit()
+
+
 hub = Hub()
+auto_exit = AutoExitWatcher(hub)
 uart = UartBridge(hub)
 board_monitor = BoardMonitor(hub)
 build_lock = asyncio.Lock()
@@ -1028,6 +1078,7 @@ async def stream(socket: WebSocket) -> None:
 
     await socket.accept()
     hub.clients.add(socket)
+    auto_exit.on_connect()
     try:
         await socket.send_json({"type": "hello", "baud": uart.baud})
         await socket.send_json(uart.status_message())
@@ -1072,6 +1123,7 @@ async def stream(socket: WebSocket) -> None:
         pass
     finally:
         hub.clients.discard(socket)
+        auto_exit.on_disconnect()
 
 
 app.mount("/static", StaticFiles(directory=web_dir()), name="static")

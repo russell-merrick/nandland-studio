@@ -31,6 +31,9 @@ jobs:
           - os: ubuntu-24.04
             target: linux-x64
             artifact: Nandland-Studio-Linux-x64
+          - os: ubuntu-24.04-arm
+            target: linux-arm64
+            artifact: Nandland-Studio-Linux-arm64
     steps:
       - uses: actions/checkout@v4
 
@@ -157,8 +160,8 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           path: |
-            Nandland-Studio-Linux-x64.deb
-            Nandland-Studio-Linux-x64.tar.gz
+            ${{ matrix.artifact }}.deb
+            ${{ matrix.artifact }}.tar.gz
           if-no-files-found: error
 
   release:
@@ -181,3 +184,5 @@ jobs:
             Nandland-Studio-macOS-arm64.dmg
             Nandland-Studio-Linux-x64.deb
             Nandland-Studio-Linux-x64.tar.gz
+            Nandland-Studio-Linux-arm64.deb
+            Nandland-Studio-Linux-arm64.tar.gz

@@ -80,7 +80,7 @@ def _python_no_window() -> str:
 def _start_background_server(port: int) -> subprocess.Popen:
     log_path = _log_file()
     log_handle = log_path.open("a", encoding="utf-8")
-    cmd = [_python_no_window(), "-m", "nandland_studio.main", "--port", str(port), "--no-browser", "serve"]
+    cmd = [_python_no_window(), "-m", "nandland_studio.main", "--port", str(port), "--no-browser", "--auto-exit", "serve"]
     kwargs: dict = {
         "stdout": log_handle,
         "stderr": subprocess.STDOUT,
