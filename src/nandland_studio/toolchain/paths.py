@@ -127,7 +127,13 @@ def tool_path(name: str) -> Path:
     if direct.exists() or sys.platform == "win32":
         return direct
     plain = root / "bin" / name
-    return plain if plain.exists() else direct
+    if plain.exists():
+        return plain
+    if name == "ghdl":
+        sys_ghdl = shutil.which("ghdl")
+        if sys_ghdl:
+            return Path(sys_ghdl)
+    return direct
 
 
 def find_optional_tool(name: str) -> Path | None:

@@ -611,7 +611,7 @@ def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
     return completed.returncode, (completed.stdout or "") + (completed.stderr or "")
 
 
-def _versions_ok(root: Path) -> bool:
+def _versions_ok(root: Path, *, require_ghdl: bool = True) -> bool:
     checks = [
         ("yosys", ["-V"], {0}),
         ("ghdl", ["--version"], {0}),
@@ -623,6 +623,9 @@ def _versions_ok(root: Path) -> bool:
     for name, args, codes in checks:
         path = tool_path(root, name)
         if path is None:
+            if name == "ghdl" and not require_ghdl:
+                log("note: ghdl not bundled on this target (optional)")
+                continue
             log(f"MISSING {name}")
             ok = False
             continue
@@ -664,9 +667,12 @@ def bundle(target: str, cache: Path, dest: Path, force: bool) -> None:
         download(ghdl["browser_download_url"], ghdl_zip, ghdl.get("size"), ghdl.get("digest"))
         install_windows_ghdl(ghdl_zip, dest)
     elif tool_path(dest, "ghdl") is None:
-        raise SystemExit(f"{target} oss-cad-suite archive did not contain ghdl")
+        if target == "linux-arm64":
+            log("Note: linux-arm64 oss-cad-suite does not include ghdl; continuing with Verilog/SystemVerilog toolchain")
+        else:
+            raise SystemExit(f"{target} oss-cad-suite archive did not contain ghdl")
     clear_quarantine(dest)
-    if not _versions_ok(dest):
+    if not _versions_ok(dest, require_ghdl=(target != "linux-arm64")):
         raise SystemExit("Toolchain binaries did not run")
     if target == "windows-x64":
         prune_windows_dlls(dest / "bin")

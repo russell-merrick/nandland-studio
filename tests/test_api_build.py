@@ -25,13 +25,16 @@ def _source(name: str) -> str:
     return (ROOT / "resources" / "templates" / name).read_text(encoding="utf-8")
 
 
-def _require_tools() -> None:
-    missing = missing_tools()
+def _require_tools(*, vhdl: bool = False) -> None:
+    needed = ("yosys", "nextpnr-ice40", "icepack", "icetime")
+    missing = missing_tools(needed)
     if missing:
         pytest.fail(
             f"Toolchain is not bundled. Missing {', '.join(missing)}. "
             f"Run: python scripts/bundle_toolchain.py --target {host_target()}"
         )
+    if vhdl and missing_tools(("ghdl",)):
+        pytest.skip(f"ghdl is not bundled on {host_target()}")
 
 
 def test_index_static_and_websocket():
@@ -249,22 +252,24 @@ def test_uart_loopback_with_pullup_and_sevenseg_templates_build(auth_headers):
         assert uart_body["timing"]["source"] == "icetime"
         assert "set_io -pullup yes i_UART_RX 73" in (build_dir() / "active_constraints.pcf").read_text(encoding="utf-8")
 
-        seg_resp = client.post(
-            "/api/build",
-            headers=auth_headers,
-            json={
-                "files": [{"name": "sevenseg_vhdl.vhd", "content": _source("sevenseg_vhdl.vhd")}],
-                "top": "top",
-            },
-        )
-        assert seg_resp.status_code == 200
-        seg_body = seg_resp.json()
-        assert seg_body["ok"] is True, seg_body.get("message")
-        assert seg_body["bin_size"] == 32220
-        assert seg_body["timing"]["source"] == "icetime"
+        if not missing_tools(("ghdl",)):
+            seg_resp = client.post(
+                "/api/build",
+                headers=auth_headers,
+                json={
+                    "files": [{"name": "sevenseg_vhdl.vhd", "content": _source("sevenseg_vhdl.vhd")}],
+                    "top": "top",
+                },
+            )
+            assert seg_resp.status_code == 200
+            seg_body = seg_resp.json()
+            assert seg_body["ok"] is True, seg_body.get("message")
+            assert seg_body["bin_size"] == 32220
+            assert seg_body["timing"]["source"] == "icetime"
 
 
 def test_vhdl_bitstream_and_icetime_timing(auth_headers):
+    _require_tools(vhdl=True)
     body = _build([{"name": "blinky_vhdl.vhd", "content": _source("blinky_vhdl.vhd")}], auth_headers)
     assert body["bin_size"] == 32220
     assert (build_dir() / "timing.rpt").is_file()
@@ -273,6 +278,7 @@ def test_vhdl_bitstream_and_icetime_timing(auth_headers):
 
 
 def test_vhdl_multifile_out_of_order_build(auth_headers):
+    _require_tools(vhdl=True)
     top_vhd = (
         "library ieee;\nuse ieee.std_logic_1164.all;\n"
         "entity top is port (i_Clk : in std_logic; o_LED_1 : out std_logic); end entity;\n"
@@ -294,7 +300,7 @@ def test_vhdl_multifile_out_of_order_build(auth_headers):
 
 
 def test_vhdl_simulation_generates_vcd(auth_headers):
-    _require_tools()
+    _require_tools(vhdl=True)
     with TestClient(app) as client:
         response = client.post(
             "/api/simulate",
