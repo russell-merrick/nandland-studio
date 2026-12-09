@@ -181,9 +181,15 @@ def test_launch_studio_browser_maximizes_on_windows(monkeypatch: pytest.MonkeyPa
         captured["kwargs"] = kwargs
         return DummyProc()
 
+    class DummyStartupInfo:
+        dwFlags = 0
+        wShowWindow = 0
+
     monkeypatch.setattr(studio_main, "_browser_profile_dir", lambda: tmp_path)
     monkeypatch.setattr(studio_main.sys, "platform", "win32")
     monkeypatch.setattr(studio_main.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(studio_main.subprocess, "STARTUPINFO", DummyStartupInfo, raising=False)
+    monkeypatch.setattr(studio_main.subprocess, "STARTF_USESHOWWINDOW", 1, raising=False)
     monkeypatch.setattr(studio_main, "_maximize_browser_window_win32", lambda pid: maximized_pids.append(pid))
 
     class ImmediateThread:
