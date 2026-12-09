@@ -414,7 +414,10 @@ def serve(port: int, open_browser: bool, *, auto_exit: bool | None = None) -> No
     _ensure_stdio()
     import uvicorn
 
+    from nandland_studio import telemetry
     from nandland_studio.server import app, auto_exit as auto_exit_watcher
+
+    telemetry.track("app_launch")
 
     if auto_exit is None:
         auto_exit = open_browser

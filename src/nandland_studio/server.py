@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from nandland_studio import telemetry
 from nandland_studio.boards import DEFAULT_BOARD_ID, BoardProfile, get_board, list_boards
 from nandland_studio.flasher import (
     FlashError,
@@ -522,6 +523,16 @@ async def api_shutdown() -> dict:
     return {"ok": True, "message": "Shutting down studio server"}
 
 
+@app.get("/api/telemetry")
+async def api_telemetry_get() -> dict:
+    return {"enabled": telemetry.is_enabled()}
+
+
+@app.post("/api/telemetry")
+async def api_telemetry_set(body: dict) -> dict:
+    return telemetry.set_enabled(bool(body.get("enabled", True)))
+
+
 @app.get("/api/boards")
 def boards() -> dict:
     return {
@@ -757,6 +768,11 @@ def project_files(body: ProjectRequest) -> dict:
 
     if body.action == "template":
         item, loaded = _load_template_pack(body.template or "")
+        telemetry.track(
+            "tutorial_opened",
+            language=item.get("language"),
+            detail=item.get("id"),
+        )
         root = project_dir(proj)
         if body.replace:
             for existing in list(root.iterdir()):
@@ -939,6 +955,8 @@ async def api_build(body: BuildRequest) -> dict:
             )
         finally:
             _active_cancel = None
+    build_lang = "vhdl" if any(name.lower().endswith((".vhd", ".vhdl")) for name, _ in files) else "verilog"
+    telemetry.track("build", board=profile.id, family=profile.family, language=build_lang, ok=result.ok)
     return result.to_dict()
 
 
@@ -983,6 +1001,8 @@ async def api_simulate(body: SimulateRequest) -> dict:
             )
         finally:
             _active_cancel = None
+    sim_lang = "vhdl" if any(name.lower().endswith((".vhd", ".vhdl")) for name, _ in files) else "verilog"
+    telemetry.track("simulate", language=sim_lang, ok=result.ok)
     return result.to_dict()
 
 
@@ -1065,6 +1085,8 @@ async def api_flash(body: FlashRequest | None = None) -> dict:
         except (FlashError, OSError) as exc:
             await hub.broadcast({"type": "stage", "stage": "flash", "status": "error"})
             await hub.broadcast({"type": "log", "line": f"ERROR: {exc}"})
+            if req.action == "program":
+                telemetry.track("flash", board=profile.id, family=profile.family, ok=False)
             return {"ok": False, "message": str(exc)}
         finally:
             board_monitor.flashing = False
@@ -1073,6 +1095,7 @@ async def api_flash(body: FlashRequest | None = None) -> dict:
     if req.action == "erase":
         await hub.broadcast({"type": "log", "line": f"Erased {info['sectors_erased']} flash sector(s) ({info['jedec_name']})."})
     else:
+        telemetry.track("flash", board=profile.id, family=profile.family, ok=True)
         await hub.broadcast({"type": "log", "line": f"Flash verified {info['bytes']} bytes, CDONE high ({info['jedec_name']})."})
     return {"ok": True, **info}
 

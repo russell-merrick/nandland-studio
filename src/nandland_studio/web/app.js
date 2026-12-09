@@ -5033,6 +5033,16 @@ document.getElementById("btn-zoom-in").onclick = () => stepZoom(10);
 document.getElementById("btn-zoom-reset").onclick = () => applyZoom(100, true);
 document.getElementById("opt-baud").onchange = (e) => applyBaud(e.target.value);
 document.getElementById("opt-sim-stop").onchange = (e) => storeSet(SIM_STOP_KEY, e.target.value);
+const optTelemetry = document.getElementById("opt-telemetry");
+if (optTelemetry) {
+  optTelemetry.onchange = async (e) => {
+    try {
+      await api("/api/telemetry", { enabled: Boolean(e.target.checked) });
+    } catch (_err) {
+      /* ignore */
+    }
+  };
+}
 document.getElementById("btn-erase").onclick = eraseFlash;
 document.getElementById("btn-settings").onclick = (event) => {
   event.stopPropagation();
@@ -5406,6 +5416,10 @@ applyTheme(document.documentElement.dataset.theme || "dark");
 applyZoom(storeGet(ZOOM_KEY, "100"), false);
 applyBaud(savedBaud());
 document.getElementById("opt-sim-stop").value = String(savedSimStop());
+apiGet("/api/telemetry").then((res) => {
+  const cb = document.getElementById("opt-telemetry");
+  if (cb && typeof res?.enabled === "boolean") cb.checked = res.enabled;
+}).catch(() => {});
 applySavedLayout();
 setupSplitters();
 wireSvgMarks(document.getElementById("board-svg"));

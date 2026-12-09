@@ -244,3 +244,47 @@ def test_auto_exit_watcher_lifecycle() -> None:
         assert exited == [True]
 
     asyncio.run(scenario())
+
+
+def test_telemetry_opt_out_and_payload(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    from nandland_studio import telemetry
+
+    sent: list[tuple[str, dict]] = []
+    monkeypatch.setattr(telemetry, "data_root", lambda: tmp_path)
+    monkeypatch.setattr(telemetry, "DEFAULT_POSTHOG_KEY", "phc_test_key_123")
+    monkeypatch.setattr(telemetry, "DEFAULT_POSTHOG_HOST", "https://us.i.posthog.com")
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.delenv("NANDLAND_STUDIO_NO_TELEMETRY", raising=False)
+    monkeypatch.delenv("DO_NOT_TRACK", raising=False)
+    monkeypatch.setattr(telemetry, "_post_json", lambda url, payload: sent.append((url, payload)))
+
+    class ImmediateThread:
+        def __init__(self, target, args=(), daemon=True):
+            self._target = target
+            self._args = args
+
+        def start(self):
+            self._target(*self._args)
+
+    monkeypatch.setattr(telemetry.threading, "Thread", ImmediateThread)
+
+    assert telemetry.is_enabled() is True
+    telemetry.track("build", board="icesugar_pro", family="ecp5", language="verilog", ok=True)
+    assert len(sent) == 1
+    url, payload = sent[0]
+    assert url == "https://us.i.posthog.com/capture/"
+    assert payload["api_key"] == "phc_test_key_123"
+    assert payload["event"] == "build"
+    assert payload["distinct_id"]
+    props = payload["properties"]
+    assert props["board"] == "icesugar_pro"
+    assert props["family"] == "ecp5"
+    assert props["language"] == "verilog"
+    assert props["ok"] is True
+    assert props["$process_person_profile"] is False
+
+    # Opt out persists and blocks future pings
+    telemetry.set_enabled(False)
+    assert telemetry.is_enabled() is False
+    telemetry.track("app_launch")
+    assert len(sent) == 1

@@ -473,6 +473,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   box-shadow: 0 14px 36px var(--shadow);
 }
 .settings-field { display: grid; gap: 4px; margin: 0 0 10px; }
+.settings-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.settings-toggle input[type="checkbox"] { accent-color: var(--amber); width: 15px; height: 15px; margin: 0; cursor: pointer; }
 .settings-field span {
   color: var(--muted);
   font-size: 0.65625rem;
