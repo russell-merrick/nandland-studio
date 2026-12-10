@@ -59,7 +59,8 @@ def test_board_registry_exposes_all_supported_boards():
     assert upduino.has_pll is True
     assert upduino.package_pins == 48
     assert upduino.flash_driver == "openfpgaloader"
-    assert upduino.openfpgaloader_board == "upduino3"
+    assert upduino.openfpgaloader_board == "ice40_generic"
+    assert upduino.openfpgaloader_args == ("-b", "ice40_generic", "-c", "ft232")
     assert upduino.pcf_path().is_file()
 
     with pytest.raises(ValueError, match="Unknown board profile"):
@@ -310,13 +311,14 @@ def test_upduino_real_build_and_openfpgaloader_dispatch(auth_headers, monkeypatc
         # When openFPGALoader is available, server dispatches with board_arg="upduino3"
         captured: dict = {}
 
-        def fake_program(bitstream_path, *, board_arg, board_name, progress=None, on_line=None):
+        def fake_program(bitstream_path, *, board_arg, board_name, extra_args=(), progress=None, on_line=None):
             captured["bitstream_path"] = bitstream_path
             captured["board_arg"] = board_arg
             captured["board_name"] = board_name
+            captured["extra_args"] = extra_args
             if progress:
                 progress(100, "Done")
-            return {"bytes": bitstream_path.stat().st_size, "jedec_name": "openFPGALoader (upduino3)"}
+            return {"bytes": bitstream_path.stat().st_size, "jedec_name": "openFPGALoader (ice40_generic)"}
 
         monkeypatch.setattr(server_mod, "program_with_openfpgaloader", fake_program)
         ok_resp = client.post(
@@ -327,7 +329,8 @@ def test_upduino_real_build_and_openfpgaloader_dispatch(auth_headers, monkeypatc
         assert ok_resp.status_code == 200
         ok_body = ok_resp.json()
         assert ok_body["ok"] is True
-        assert captured["board_arg"] == "upduino3"
+        assert captured["board_arg"] == "ice40_generic"
+        assert captured["extra_args"] == ("-b", "ice40_generic", "-c", "ft232")
         assert "UPduino" in captured["board_name"]
         assert ok_body["bytes"] == 104090
 
@@ -346,7 +349,6 @@ def test_multifamily_boards_constraints_and_stats():
         "icesugar_pro": ("ecp5", "top.bit"),
         "ulx3s": ("ecp5", "top.bit"),
         "orangecrab": ("ecp5", "top.bit"),
-        "butterstick": ("ecp5", "top.bit"),
         "tang_nano_9k": ("gowin", "top.fs"),
         "tang_nano_20k": ("gowin", "top.fs"),
     }

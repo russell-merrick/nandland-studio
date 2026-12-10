@@ -39,6 +39,8 @@ class BoardProfile:
     flash_info: str = "FT2232H Channel A"
     flash_driver: str = "ft2232h"
     openfpgaloader_board: str = ""
+    openfpgaloader_args: tuple[str, ...] = ()
+    dfu_vid_pid: str = ""
     badge: str = ""
     tagline: str = ""
     description: str = ""
@@ -298,7 +300,8 @@ BOARDS: dict[str, BoardProfile] = {
         uart_info="External / GPIO",
         flash_info="openFPGALoader (FT232H)",
         flash_driver="openfpgaloader",
-        openfpgaloader_board="upduino3",
+        openfpgaloader_board="ice40_generic",
+        openfpgaloader_args=("-b", "ice40_generic", "-c", "ft232"),
         badge="Breadboard Friendly",
         tagline="Small breadboard UP5K board with 31 I/O pins and an RGB LED",
         description="Low-cost UP5K board that plugs straight into a breadboard with 31 I/O pins and an RGB LED. Flashes via openFPGALoader.",
@@ -386,7 +389,8 @@ BOARDS: dict[str, BoardProfile] = {
         uart_info="8N1 · Built-in iCELink",
         flash_info="openFPGALoader (iCELink)",
         flash_driver="openfpgaloader",
-        openfpgaloader_board="icesugar-pro",
+        openfpgaloader_board="",
+        openfpgaloader_args=("-c", "cmsisdap", "--vid", "0x1d50", "--pid", "0x602b", "--verify", "--file-type", "bin"),
         badge="ECP5 · 25K",
         tagline="SO-DIMM Lattice ECP5-25F board with 32 MB SDRAM and iCELink debugger",
         description="Compact Lattice ECP5-25F board with 24,288 LUTs, 32 MB SDRAM, RGB LED, PMOD headers, and built-in USB-C iCELink programmer & UART.",
@@ -397,9 +401,9 @@ BOARDS: dict[str, BoardProfile] = {
         ),
         sim_widgets={
             "leds": [
-                {"port": "o_LED_1", "active_low": True},
-                {"port": "o_LED_2", "active_low": True},
-                {"port": "o_LED_3", "active_low": True},
+                {"port": "o_LED_1", "active_low": False},
+                {"port": "o_LED_2", "active_low": False},
+                {"port": "o_LED_3", "active_low": False},
             ],
             "segments": [],
             "switches": [],
@@ -476,9 +480,10 @@ BOARDS: dict[str, BoardProfile] = {
         speed_grade="8",
         pullup_prefixes=("i_switch_", "io_gpio_", "i_uart_rx"),
         uart_info="USB-CDC / GPIO",
-        flash_info="openFPGALoader (DFU)",
-        flash_driver="openfpgaloader",
-        openfpgaloader_board="orangecrab",
+        flash_info="dfu-util (USB-C DFU)",
+        flash_driver="dfu",
+        openfpgaloader_board="orangeCrab",
+        dfu_vid_pid="1209:5af0",
         badge="ECP5 · Feather",
         tagline="Adafruit Feather-sized ECP5-25F board with 48 MHz clock and DDR3L",
         description="Ultra-compact Lattice ECP5-25F board in the Feather form factor with 128 MB DDR3L RAM, RGB LED, and USB-C DFU bootloader.",
@@ -495,53 +500,6 @@ BOARDS: dict[str, BoardProfile] = {
             ],
             "segments": [],
             "switches": [{"port": "i_Switch_1", "active_low": True}],
-        },
-    ),
-    "butterstick": BoardProfile(
-        id="butterstick",
-        name="GsD ButterStick r1.0",
-        short_name="ButterStick",
-        brand_mark="BS",
-        family="ecp5",
-        device="um5g-85k",
-        part_number="LFE5UM5G-85F-8BG381C",
-        package="CABGA381",
-        package_type="BGA",
-        package_pins=381,
-        clock_port="i_Clk",
-        clock_pin="B12",
-        clock_mhz=30.0,
-        has_pll=True,
-        lut4_max=83640,
-        dff_max=83640,
-        bram_max=208,
-        io_max=205,
-        pcf_relpath="boards/ButterStick_Master.pcf",
-        board_svg="butterstick",
-        speed_grade="8",
-        pullup_prefixes=(),
-        uart_info="USB-CDC / SYZYGY",
-        flash_info="openFPGALoader (DFU)",
-        flash_driver="openfpgaloader",
-        openfpgaloader_board="butterstick",
-        badge="ECP5-5G · 85K",
-        tagline="High-speed ECP5-85F board with 3 SYZYGY ports, Gigabit Ethernet, and 7 RGB LEDs",
-        description="Greg Davill's flagship Lattice ECP5UM5G-85F board with 83,640 LUTs, 5G SERDES, DDR3, Gigabit Ethernet, 3 SYZYGY high-speed ports, and USB-C DFU.",
-        features=(
-            "83,640 LUTs, 208 EBR RAM blocks, 5G SERDES, and 4 PLLs",
-            "30 MHz clock, 7 RGB LEDs, 2 buttons, Gigabit Ethernet, and SYZYGY",
-            "Flashes over USB-C DFU via openFPGALoader",
-        ),
-        sim_widgets={
-            "leds": [
-                {"port": f"o_LED_{i}", "active_low": False}
-                for i in range(1, 8)
-            ],
-            "segments": [],
-            "switches": [
-                {"port": "i_Switch_1", "active_low": True},
-                {"port": "i_Switch_2", "active_low": True},
-            ],
         },
     ),
     "tang_nano_9k": BoardProfile(

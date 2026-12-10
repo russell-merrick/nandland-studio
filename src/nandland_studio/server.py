@@ -25,9 +25,11 @@ from nandland_studio.boards import DEFAULT_BOARD_ID, BoardProfile, get_board, li
 from nandland_studio.flasher import (
     FlashError,
     detect_channel_a,
+    detect_usb_fpga,
     erase_with_openfpgaloader,
     find_openfpgaloader,
     open_transport,
+    program_with_dfu_util,
     program_with_openfpgaloader,
 )
 from nandland_studio.serial_bridge.uart_ws import BAUD_RATES, UartBridge, find_uart_port
@@ -140,6 +142,13 @@ class BoardMonitor:
                 mpsse, detail = detect_channel_a()
             except Exception:
                 mpsse, detail = False, ""
+            if not mpsse and not port:
+                try:
+                    usb_ok, usb_detail = detect_usb_fpga()
+                    if usb_ok:
+                        mpsse, detail = True, usb_detail
+                except Exception:
+                    pass
         else:
             mpsse = bool(self.state.get("mpsse"))
             detail = str(self.state.get("detail") or "")
@@ -738,6 +747,8 @@ def project_files(body: ProjectRequest) -> dict:
     if body.action == "create_project":
         target = _resolve_project(body.name or body.project)
         project_dir(target)
+        if body.board:
+            _save_meta(target, {"top": None, "pullups": [], "board": body.board})
         return {"ok": True, "project": target, "projects": _list_projects()}
 
     if body.action == "delete_project":
@@ -1049,12 +1060,27 @@ async def api_flash(body: FlashRequest | None = None) -> dict:
         )
 
     def work() -> dict:
+        if profile.flash_driver == "dfu":
+            if req.action == "erase":
+                raise FlashError(
+                    f"{profile.name} uses a USB DFU bootloader that overwrites the gateware slot directly — "
+                    "no separate erase step is needed. Just click Build & Flash."
+                )
+            assert bitstream_path is not None
+            return program_with_dfu_util(
+                bitstream_path,
+                vid_pid=profile.dfu_vid_pid,
+                board_name=profile.name,
+                progress=progress,
+                on_line=log_line,
+            )
         if profile.flash_driver == "openfpgaloader":
             board_arg = profile.openfpgaloader_board or profile.id
             if req.action == "erase":
                 return erase_with_openfpgaloader(
                     board_arg=board_arg,
                     board_name=profile.name,
+                    extra_args=profile.openfpgaloader_args,
                     progress=progress,
                     on_line=log_line,
                 )
@@ -1063,6 +1089,7 @@ async def api_flash(body: FlashRequest | None = None) -> dict:
                 bitstream_path,
                 board_arg=board_arg,
                 board_name=profile.name,
+                extra_args=profile.openfpgaloader_args,
                 progress=progress,
                 on_line=log_line,
             )

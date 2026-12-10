@@ -42,6 +42,7 @@ BIN_TOOLS = {
     "ecppack",
     "gowin_pack",
     "openfpgaloader",
+    "dfu-util",
     "ghdl",
     "iverilog",
     "vvp",

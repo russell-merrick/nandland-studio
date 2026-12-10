@@ -2590,7 +2590,11 @@ async function createProject() {
         : "Start with a letter or digit; use only letters, digits, '_' or '-'.",
   });
   if (!name) return;
-  const body = await post({ action: "create_project", name });
+  const body = await post({
+    action: "create_project",
+    name,
+    board: activeBoard ? activeBoard.id : undefined,
+  });
   if (!body.ok) {
     showToast(body.detail || "Could not create project");
     return;
@@ -2648,7 +2652,7 @@ function renderTemplateModalList() {
   const list = document.getElementById("tpl-modal-list");
   list.innerHTML = "";
 
-  const isGoBoard = (currentBoard || "goboard") === "goboard";
+  const isGoBoard = ((activeBoard && activeBoard.id) || "goboard") === "goboard";
   const forLang = availableTemplates.filter((t) => t.language === templateModalLang);
   const tutorials = forLang.filter((t) => t.category === "tutorial");
   const starters = forLang.filter((t) => t.category !== "tutorial");
@@ -5037,7 +5041,7 @@ const optTelemetry = document.getElementById("opt-telemetry");
 if (optTelemetry) {
   optTelemetry.onchange = async (e) => {
     try {
-      await api("/api/telemetry", { enabled: Boolean(e.target.checked) });
+      await apiPost("/api/telemetry", { enabled: Boolean(e.target.checked) });
     } catch (_err) {
       /* ignore */
     }
@@ -5357,7 +5361,7 @@ async function checkUpdates(force = false) {
   } catch (_err) {
     if (force) {
       renderUpdateStatus(
-        { ok: false, current_version: latestUpdateInfo?.current_version || "0.3.0" },
+        { ok: false, current_version: latestUpdateInfo?.current_version || "0.3.1" },
         false,
       );
       showToast("Could not check for updates.");
@@ -5416,10 +5420,13 @@ applyTheme(document.documentElement.dataset.theme || "dark");
 applyZoom(storeGet(ZOOM_KEY, "100"), false);
 applyBaud(savedBaud());
 document.getElementById("opt-sim-stop").value = String(savedSimStop());
-apiGet("/api/telemetry").then((res) => {
-  const cb = document.getElementById("opt-telemetry");
-  if (cb && typeof res?.enabled === "boolean") cb.checked = res.enabled;
-}).catch(() => {});
+fetch("/api/telemetry")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((res) => {
+    const cb = document.getElementById("opt-telemetry");
+    if (cb && typeof res?.enabled === "boolean") cb.checked = res.enabled;
+  })
+  .catch(() => {});
 applySavedLayout();
 setupSplitters();
 wireSvgMarks(document.getElementById("board-svg"));

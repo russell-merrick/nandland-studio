@@ -7,11 +7,18 @@ import threading
 
 FTDI_VID = 0x0403
 FTDI_PID = 0x6010
+# Single-port USB-UART adapters used by supported non-FT2232H FPGA boards.
+SINGLE_UART_VID_PIDS: dict[tuple[int, int], str] = {
+    (0x1D50, 0x602B): "iCELink (iCESugar-Pro)",
+    (0x0403, 0x6015): "FT231X (ULX3S)",
+    (0x0403, 0x6014): "FT232H (UPduino)",
+    (0x359F, 0x0300): "Sipeed USB-UART (Tang Nano)",
+}
 BAUD_RATES = (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
 
 
 def find_uart_port() -> str | None:
-    """Return the COM/tty for Channel B. Channel A is left for MPSSE."""
+    """Return the COM/tty for a supported FPGA board UART (leaving FT2232H Channel A for MPSSE)."""
     import sys
 
     if sys.platform == "win32":
@@ -26,7 +33,8 @@ def find_uart_port() -> str | None:
 
     from serial.tools import list_ports
 
-    for port in list_ports.comports():
+    ports = list(list_ports.comports())
+    for port in ports:
         if (port.vid, port.pid) != (FTDI_VID, FTDI_PID):
             continue
         serial = port.serial_number or ""
@@ -34,6 +42,10 @@ def find_uart_port() -> str | None:
         if serial.endswith("A") or description.endswith(" A"):
             continue
         if serial.endswith("B") or description.endswith(" B") or description.endswith("B"):
+            return port.device
+
+    for port in ports:
+        if (port.vid, port.pid) in SINGLE_UART_VID_PIDS:
             return port.device
     return None
 
@@ -90,7 +102,7 @@ class UartBridge:
     def _write(self, data: bytes) -> None:
         with self._lock:
             if self.serial is None:
-                raise RuntimeError("Go Board UART is not open")
+                raise RuntimeError("Board UART is not open")
             self.serial.write(data)
 
     async def try_open(self) -> None:

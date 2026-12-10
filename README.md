@@ -22,7 +22,7 @@ Your projects are saved in `Documents/NandlandStudio` (`~/.local/share/nandland-
 
 ## Features
 
-- **Verilog and VHDL-2008 editor** with syntax highlighting, multi-file projects, clickable build errors, and editable pin constraints (`.pcf`).
+- **Verilog and VHDL-2008 editor** with syntax highlighting, multi-file projects, clickable build errors, and editable pin constraints (`.pcf`, `.lpf`, `.cst`).
 - **One-click Build and Program.** Synthesize your design, check *Fmax* (the fastest clock speed your design can safely run at), and program your FPGA over USB without extra setup.
 - **Four hardware views.** Inspect your design on the **Board PCB**, **Chip Package**, **Die Floorplan** (showing where logic lands on the chip and highlighting the slowest path), and **RTL Schematic** (turning your code into readable blocks like adders, muxes, and flip-flops).
 - **Simulation with waveforms and a virtual board.** Run a testbench, measure signals in the waveform viewer, and watch the virtual board's LEDs and 7-segment displays respond in real time.
@@ -31,7 +31,7 @@ Your projects are saved in `Documents/NandlandStudio` (`~/.local/share/nandland-
 
 ## Supported Boards
 
-Nandland Studio ships with 11 boards across three open-source FPGA families (**Lattice iCE40**, **Lattice ECP5**, and **Gowin**):
+Nandland Studio ships with 10 boards across three open-source FPGA families (**Lattice iCE40**, **Lattice ECP5**, and **Gowin**):
 
 | Board | Family | Chip | Clock | LUTs |
 |---|---|---|---|---|
@@ -43,7 +43,6 @@ Nandland Studio ships with 11 boards across three open-source FPGA families (**L
 | MuseLab iCESugar-Pro | Lattice ECP5 | LFE5U-25F-6BG256C | 25 MHz | 24,288 |
 | Radiona ULX3S (85F) | Lattice ECP5 | LFE5U-85F-6BG381C | 25 MHz | 83,640 |
 | GsD OrangeCrab r0.2 | Lattice ECP5 | LFE5U-25F-8MG285C | 48 MHz | 24,288 |
-| GsD ButterStick r1.0 | Lattice ECP5 | LFE5UM5G-85F-8BG381C | 30 MHz | 83,640 |
 | Sipeed Tang Nano 9K | Gowin | GW1NR-LV9QN88PC6/I5 | 27 MHz | 8,640 |
 | Sipeed Tang Nano 20K | Gowin | GW2AR-LV18QN88C8/I7 | 27 MHz | 20,736 |
 
@@ -59,7 +58,7 @@ You can turn this off at any time in **Settings → Anonymous usage stats**, or 
 
 - **Accessible for beginners, powerful for experts.** Simple to start, with real engineering tools when you need them.
 - **Teaches as much as it enables.** Shows you what your code actually builds instead of hiding it behind a black box.
-- **Open source.** Free and open end to end, powered by Yosys, nextpnr, Project IceStorm, GHDL, and Icarus Verilog.
+- **Open source.** Free and open end to end, powered by Yosys, nextpnr, Project IceStorm, Project Trellis, Apicula, GHDL, Icarus Verilog, and openFPGALoader.
 - **Multi-board.** Designed so adding new FPGA boards is straightforward.
 
 ## Learn More
@@ -70,4 +69,4 @@ You can turn this off at any time in **Settings → Anonymous usage stats**, or 
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Bundled open-source tools keep their respective licenses (ISC for Yosys, nextpnr, Project IceStorm, and Project Trellis; GPL for GHDL and Icarus Verilog; Apache-2.0 for openFPGALoader; MIT for Apicula).
+MIT — see [LICENSE](LICENSE). Bundled open-source tools keep their respective licenses (ISC for Yosys, nextpnr, Project IceStorm, and Project Trellis; GPL for GHDL, Icarus Verilog, and dfu-util; Apache-2.0 for openFPGALoader; MIT for Apicula).

@@ -49,6 +49,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/bundle_toolchain.py --target ${{ matrix.target }}
 
+      - name: Install Playwright Chromium for UI smoke tests
+        if: matrix.target != 'linux-arm64'
+        run: python -m playwright install chromium
+
       - name: Test
         env:
           PYTHONUTF8: "1"

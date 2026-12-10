@@ -9,4 +9,5 @@ venv/
 /build/
 /toolchain/
 /projects/
+telemetry.json
 *.log
