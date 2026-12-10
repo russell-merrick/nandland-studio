@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import os
+import platform as _platform
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from nandland_studio import __version__
+from nandland_studio.toolchain.paths import clean_subprocess_env
 
 REPO = "russell-merrick/nandland-studio"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -47,15 +51,46 @@ def is_newer(latest: str, current: str) -> bool:
     return a_pad > b_pad
 
 
-def pick_release_asset(assets: list[dict], platform: str | None = None) -> dict | None:
-    """Pick the best installer asset for the current OS."""
+def _linux_arch_tag(machine: str | None = None) -> str:
+    m = (machine or _platform.machine() or "").lower()
+    return "arm64" if m in {"arm64", "aarch64"} else "x64"
+
+
+def _is_linux_deb_install() -> bool:
+    """Return True if running from the system /opt/nandland-studio .deb install (or default when not on Linux)."""
+    if not sys.platform.startswith("linux"):
+        return True
+    try:
+        exe = str(Path(sys.executable).resolve())
+    except OSError:
+        exe = str(sys.executable)
+    if exe.startswith("/opt/nandland-studio"):
+        return True
+    if "nandland-studio-app" in exe:
+        return False
+    return bool(shutil.which("apt-get") or shutil.which("dpkg"))
+
+
+def pick_release_asset(
+    assets: list[dict],
+    platform: str | None = None,
+    *,
+    machine: str | None = None,
+    prefer_deb: bool | None = None,
+) -> dict | None:
+    """Pick the best installer asset for the current OS and CPU architecture."""
     plat = platform or sys.platform
     if plat == "win32":
         prefs = ("setup.exe", "windows-x64.zip", ".exe")
     elif plat == "darwin":
         prefs = (".dmg", "macos", ".zip")
     else:
-        prefs = (".deb", ".appimage", ".tar.gz", ".zip")
+        arch = _linux_arch_tag(machine)
+        use_deb = _is_linux_deb_install() if prefer_deb is None else prefer_deb
+        if use_deb:
+            prefs = (f"linux-{arch}.deb", f"linux-{arch}.tar.gz", ".deb", ".tar.gz", ".zip")
+        else:
+            prefs = (f"linux-{arch}.tar.gz", f"linux-{arch}.deb", ".tar.gz", ".deb", ".zip")
 
     for suffix in prefs:
         for asset in assets or []:
@@ -68,6 +103,25 @@ def pick_release_asset(assets: list[dict], platform: str | None = None) -> dict 
 def _is_trusted_download_url(url: str) -> bool:
     parsed = urlparse(url)
     return parsed.scheme == "https" and (parsed.hostname or "").lower() in _ALLOWED_DOWNLOAD_HOSTS
+
+
+def _can_auto_install_asset(asset_name: str | None, asset_url: str | None, *, plat: str | None = None) -> bool:
+    if not asset_name or not asset_url or not _is_trusted_download_url(asset_url):
+        return False
+    if not getattr(sys, "frozen", False):
+        return False
+    p = plat or sys.platform
+    lower = asset_name.lower()
+    if p == "win32":
+        return lower.endswith(".exe")
+    if p == "darwin":
+        return lower.endswith(".dmg")
+    if p.startswith("linux"):
+        if lower.endswith(".tar.gz"):
+            return True
+        if lower.endswith(".deb"):
+            return bool(shutil.which("pkexec") and (shutil.which("apt-get") or shutil.which("dpkg")))
+    return False
 
 
 def _fetch_latest_release() -> dict:
@@ -115,16 +169,7 @@ def check_for_update(*, force: bool = False) -> dict:
     asset_name = asset.get("name") if asset else None
     asset_url = asset.get("browser_download_url") if asset else None
     asset_size = int(asset.get("size") or 0) if asset else 0
-    frozen = bool(getattr(sys, "frozen", False))
-    can_auto = bool(
-        available
-        and sys.platform == "win32"
-        and frozen
-        and asset_name
-        and asset_name.lower().endswith(".exe")
-        and asset_url
-        and _is_trusted_download_url(asset_url)
-    )
+    can_auto = bool(available and _can_auto_install_asset(asset_name, asset_url))
 
     result = {
         **base,
@@ -142,16 +187,43 @@ def check_for_update(*, force: bool = False) -> dict:
     return dict(result)
 
 
+def _macos_app_bundle_path() -> Path:
+    """Locate the currently running .app bundle on macOS, defaulting to /Applications/NandlandStudio.app."""
+    try:
+        cur = Path(sys.executable).resolve()
+        for parent in cur.parents:
+            if parent.suffix == ".app":
+                return parent
+    except OSError:
+        pass
+    return Path("/Applications/NandlandStudio.app")
+
+
+def _launch_unix_updater_script(script: str) -> None:
+    tmp = Path(tempfile.gettempdir()) / f"nandland_studio_update_{os.getpid()}.sh"
+    tmp.write_text("#!/bin/sh\nset -e\n" + script + f'\nrm -f {shlex.quote(str(tmp))}\n', encoding="utf-8", newline="\n")
+    os.chmod(tmp, 0o700)
+    subprocess.Popen(
+        ["/bin/sh", str(tmp)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+        env=clean_subprocess_env(),
+    )
+
+
 def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
-    """Download a verified GitHub Release installer and launch it cleanly on Windows."""
+    """Download a verified GitHub Release asset and launch an in-place update on Windows, macOS, or Linux."""
     if not _is_trusted_download_url(asset_url):
         raise ValueError("Refusing to download update from an untrusted host.")
     safe_name = re.sub(r"[^A-Za-z0-9._\-]", "_", Path(asset_name).name)
-    if not safe_name.lower().endswith(".exe"):
-        raise ValueError("Auto-install is only supported for Windows .exe installers.")
+    lower = safe_name.lower()
+    if not lower.endswith((".exe", ".dmg", ".deb", ".tar.gz")):
+        raise ValueError(f"Unsupported installer format: {safe_name}")
 
     dest = Path(tempfile.gettempdir()) / safe_name
-    part = dest.with_suffix(".exe.part")
+    part = dest.with_name(safe_name + ".part")
     req = urllib.request.Request(asset_url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=180) as resp, part.open("wb") as out:
         while True:
@@ -162,6 +234,8 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
     part.replace(dest)
 
     if sys.platform == "win32":
+        if not lower.endswith(".exe"):
+            raise ValueError("Auto-install on Windows requires a .exe installer.")
         subprocess.Popen(
             [
                 str(dest),
@@ -171,4 +245,56 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
             ],
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
+    elif sys.platform == "darwin":
+        if not lower.endswith(".dmg"):
+            raise ValueError("Auto-install on macOS requires a .dmg disk image.")
+        app_dest = _macos_app_bundle_path()
+        mnt = Path(tempfile.gettempdir()) / f"nandland_studio_mnt_{os.getpid()}"
+        q_dmg = shlex.quote(str(dest))
+        q_mnt = shlex.quote(str(mnt))
+        q_app = shlex.quote(str(app_dest))
+        script = (
+            "sleep 1.2\n"
+            f"mkdir -p {q_mnt}\n"
+            f"hdiutil attach {q_dmg} -nobrowse -quiet -mountpoint {q_mnt}\n"
+            f'if [ -d "{mnt}/NandlandStudio.app" ]; then\n'
+            f"  rm -rf {q_app}\n"
+            f'  ditto "{mnt}/NandlandStudio.app" {q_app}\n'
+            "fi\n"
+            f"hdiutil detach {q_mnt} -force -quiet || true\n"
+            f"rmdir {q_mnt} 2>/dev/null || true\n"
+            f"rm -f {q_dmg}\n"
+            f"open {q_app}\n"
+        )
+        _launch_unix_updater_script(script)
+    elif sys.platform.startswith("linux"):
+        q_dest = shlex.quote(str(dest))
+        if lower.endswith(".deb"):
+            install_cmd = (
+                f"pkexec apt-get install -y {q_dest}"
+                if shutil.which("apt-get")
+                else f"pkexec dpkg -i {q_dest}"
+            )
+            script = (
+                "sleep 1.0\n"
+                f"{install_cmd}\n"
+                f"rm -f {q_dest}\n"
+                "nohup /opt/nandland-studio/NandlandStudio >/dev/null 2>&1 &\n"
+            )
+            _launch_unix_updater_script(script)
+        elif lower.endswith(".tar.gz"):
+            stage = Path(tempfile.gettempdir()) / f"nandland_studio_tar_{os.getpid()}"
+            q_stage = shlex.quote(str(stage))
+            script = (
+                "sleep 1.0\n"
+                f"rm -rf {q_stage} && mkdir -p {q_stage}\n"
+                f"tar -xzf {q_dest} -C {q_stage}\n"
+                f'sh "{stage}"/*/install.sh\n'
+                f"rm -rf {q_stage} {q_dest}\n"
+                'APP="${XDG_DATA_HOME:-$HOME/.local/share}/nandland-studio-app/NandlandStudio"\n'
+                'nohup "$APP" >/dev/null 2>&1 &\n'
+            )
+            _launch_unix_updater_script(script)
+        else:
+            raise ValueError(f"Auto-install on Linux requires .deb or .tar.gz, got {safe_name}")
     return dest

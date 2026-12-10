@@ -288,3 +288,36 @@ def test_telemetry_opt_out_and_payload(monkeypatch: pytest.MonkeyPatch, tmp_path
     assert telemetry.is_enabled() is False
     telemetry.track("app_launch")
     assert len(sent) == 1
+
+
+def test_pick_release_asset_linux_arch_and_auto_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    assets = [
+        {"name": "Nandland-Studio-Setup.exe", "browser_download_url": "https://github.com/r/Nandland-Studio-Setup.exe"},
+        {"name": "Nandland-Studio-macOS-arm64.dmg", "browser_download_url": "https://github.com/r/Nandland-Studio-macOS-arm64.dmg"},
+        {"name": "Nandland-Studio-Linux-x64.deb", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-x64.deb"},
+        {"name": "Nandland-Studio-Linux-x64.tar.gz", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-x64.tar.gz"},
+        {"name": "Nandland-Studio-Linux-arm64.deb", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-arm64.deb"},
+        {"name": "Nandland-Studio-Linux-arm64.tar.gz", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-arm64.tar.gz"},
+    ]
+    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", prefer_deb=True)["name"] == "Nandland-Studio-Linux-x64.deb"
+    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", prefer_deb=False)["name"] == "Nandland-Studio-Linux-x64.tar.gz"
+    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", prefer_deb=True)["name"] == "Nandland-Studio-Linux-arm64.deb"
+    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", prefer_deb=False)["name"] == "Nandland-Studio-Linux-arm64.tar.gz"
+
+    monkeypatch.setattr(updater.sys, "frozen", True, raising=False)
+    assert updater._can_auto_install_asset(
+        "Nandland-Studio-macOS-arm64.dmg",
+        "https://github.com/r/Nandland-Studio-macOS-arm64.dmg",
+        plat="darwin",
+    ) is True
+    assert updater._can_auto_install_asset(
+        "Nandland-Studio-Linux-x64.tar.gz",
+        "https://github.com/r/Nandland-Studio-Linux-x64.tar.gz",
+        plat="linux",
+    ) is True
+    monkeypatch.setattr(updater.shutil, "which", lambda cmd: f"/usr/bin/{cmd}" if cmd in {"pkexec", "apt-get"} else None)
+    assert updater._can_auto_install_asset(
+        "Nandland-Studio-Linux-x64.deb",
+        "https://github.com/r/Nandland-Studio-Linux-x64.deb",
+        plat="linux",
+    ) is True
