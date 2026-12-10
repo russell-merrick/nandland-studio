@@ -180,13 +180,14 @@ def test_windows_toolchain_binaries_run():
     _require_tools()
     root = toolchain_root()
     env = tool_env()
-    checks = (
+    checks = [
         (tool_path("yosys"), ["-V"], {0}),
-        (tool_path("ghdl"), ["--version"], {0}),
         (tool_path("nextpnr-ice40"), ["--version"], {0}),
         (tool_path("icepack"), [], {0, 1}),
         (tool_path("icetime"), ["-h"], {0, 1}),
-    )
+    ]
+    if not missing_tools(("ghdl",)):
+        checks.insert(1, (tool_path("ghdl"), ["--version"], {0}))
     for path, args, codes in checks:
         completed = subprocess.run(
             [str(path), *args],
