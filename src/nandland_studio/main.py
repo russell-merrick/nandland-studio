@@ -407,6 +407,15 @@ def _open_studio_window(url: str, *, detached: bool = False) -> None:
                     return
                 except OSError:
                     pass
+        # Not webbrowser.open(): it would leak PyInstaller's LD_LIBRARY_PATH into xdg-open, and it skips
+        # xdg-open when no display is visible, as in the Flatpak sandbox where a portal opens the URL.
+        xdg_open = shutil.which("xdg-open")
+        if xdg_open:
+            try:
+                subprocess.Popen([xdg_open, url], env=clean_subprocess_env(), start_new_session=True)
+                return
+            except OSError:
+                pass
     webbrowser.open(url)
 
 

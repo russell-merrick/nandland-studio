@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 import tarfile
@@ -69,6 +70,39 @@ def test_build_linux_tarball(tmp_path: Path) -> None:
     assert "Nandland-Studio-Linux-x64/README.txt" in names
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="package trees contain symlinks")
+def test_stage_package_trees(tmp_path: Path) -> None:
+    pkg = _load_script("build_linux_packages")
+    bundle = tmp_path / "NandlandStudio"
+    bundle.mkdir()
+    (bundle / "NandlandStudio").write_bytes(b"#!/bin/sh\n")
+
+    system = tmp_path / "system"
+    system.mkdir()
+    pkg._stage_system_tree(system, bundle, "rpm", "usr/lib/udev/rules.d")
+    assert (system / "opt/nandland-studio/package-format").read_text(encoding="utf-8").strip() == "rpm"
+    assert (system / "usr/bin/nandland-studio").readlink() == Path("/opt/nandland-studio/NandlandStudio")
+    assert (system / "usr/lib/udev/rules.d/99-nandland-studio.rules").is_file()
+
+    app_dir = tmp_path / "AppDir"
+    app_dir.mkdir()
+    pkg.stage_appdir(bundle, app_dir)
+    app_run = (app_dir / "AppRun").resolve()
+    assert app_run.name == "NandlandStudio" and app_run.is_file()
+    assert (app_run.parent / "package-format").read_text(encoding="utf-8").strip() == "appimage"
+    assert (app_dir / "nandland-studio.desktop").is_file()
+    assert (app_dir / ".DirIcon").is_file()
+
+    files = tmp_path / "files"
+    pkg.stage_flatpak(bundle, files)
+    assert (files / "lib/nandland-studio/package-format").read_text(encoding="utf-8").strip() == "flatpak"
+    assert os.access(files / "bin/nandland-studio", os.X_OK)
+    # Flatpak only exports files named after the app ID.
+    desktop = (files / "share/applications" / f"{pkg.FLATPAK_ID}.desktop").read_text(encoding="utf-8")
+    assert f"Icon={pkg.FLATPAK_ID}\n" in desktop
+    assert (files / "share/icons/hicolor/512x512/apps" / f"{pkg.FLATPAK_ID}.png").is_file()
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="bash script test runs on POSIX")
 def test_install_sh_detects_source_checkout() -> None:
     script = ROOT / "installer" / "linux" / "install.sh"
@@ -111,6 +145,18 @@ def test_clean_subprocess_env_strips_pyinstaller_ld_library_path(monkeypatch: py
     # Strips _MEIPASS even if LD_LIBRARY_PATH_ORIG is absent
     env3 = paths.clean_subprocess_env({"LD_LIBRARY_PATH": "/opt/nandland-studio/_internal"})
     assert "LD_LIBRARY_PATH" not in env3
+
+
+def test_linux_open_studio_window_falls_back_to_xdg_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nandland_studio import main as studio_main
+
+    calls: list = []
+    monkeypatch.setattr(studio_main.sys, "platform", "linux")
+    monkeypatch.setattr(studio_main.shutil, "which", lambda name: "/usr/bin/xdg-open" if name == "xdg-open" else None)
+    monkeypatch.setattr(studio_main, "clean_subprocess_env", lambda: {"CLEAN": "1"})
+    monkeypatch.setattr(studio_main.subprocess, "Popen", lambda args, **kw: calls.append((args, kw["env"])))
+    studio_main._open_studio_window("http://127.0.0.1:8420")
+    assert calls == [(["/usr/bin/xdg-open", "http://127.0.0.1:8420"], {"CLEAN": "1"})]
 
 
 def test_linux_open_studio_window_uses_chromeless_firefox(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -37,6 +37,7 @@ from nandland_studio.toolchain.floorplan import load_build_floorplan
 from nandland_studio.toolchain.schematic import parse_rtl_schematic
 from nandland_studio.toolchain.paths import (
     build_dir,
+    clean_subprocess_env,
     project_dir,
     projects_root,
     resource_root,
@@ -766,7 +767,7 @@ def project_files(body: ProjectRequest) -> dict:
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", str(folder)])
             else:
-                subprocess.Popen(["xdg-open", str(folder)])
+                subprocess.Popen(["xdg-open", str(folder)], env=clean_subprocess_env())
         except OSError as exc:
             raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}") from exc
         return {"ok": True, "path": str(folder)}
