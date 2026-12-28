@@ -299,10 +299,10 @@ def test_pick_release_asset_linux_arch_and_auto_install(monkeypatch: pytest.Monk
         {"name": "Nandland-Studio-Linux-arm64.deb", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-arm64.deb"},
         {"name": "Nandland-Studio-Linux-arm64.tar.gz", "browser_download_url": "https://github.com/r/Nandland-Studio-Linux-arm64.tar.gz"},
     ]
-    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", prefer_deb=True)["name"] == "Nandland-Studio-Linux-x64.deb"
-    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", prefer_deb=False)["name"] == "Nandland-Studio-Linux-x64.tar.gz"
-    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", prefer_deb=True)["name"] == "Nandland-Studio-Linux-arm64.deb"
-    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", prefer_deb=False)["name"] == "Nandland-Studio-Linux-arm64.tar.gz"
+    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", package_format="deb")["name"] == "Nandland-Studio-Linux-x64.deb"
+    assert updater.pick_release_asset(assets, platform="linux", machine="x86_64", package_format="tar.gz")["name"] == "Nandland-Studio-Linux-x64.tar.gz"
+    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", package_format="deb")["name"] == "Nandland-Studio-Linux-arm64.deb"
+    assert updater.pick_release_asset(assets, platform="linux", machine="aarch64", package_format="tar.gz")["name"] == "Nandland-Studio-Linux-arm64.tar.gz"
 
     monkeypatch.setattr(updater.sys, "frozen", True, raising=False)
     assert updater._can_auto_install_asset(
@@ -321,3 +321,45 @@ def test_pick_release_asset_linux_arch_and_auto_install(monkeypatch: pytest.Monk
         "https://github.com/r/Nandland-Studio-Linux-x64.deb",
         plat="linux",
     ) is True
+
+
+def test_pick_release_asset_rpm_appimage_flatpak_never_cross_install() -> None:
+    def asset(name: str) -> dict:
+        return {"name": name, "browser_download_url": f"https://github.com/r/{name}"}
+
+    exts = ("deb", "tar.gz", "rpm", "AppImage", "flatpak")
+    assets = [asset(f"Nandland-Studio-Linux-{arch}.{ext}") for arch in ("arm64", "x64") for ext in exts]
+    for fmt, ext in (("rpm", "rpm"), ("appimage", "AppImage"), ("flatpak", "flatpak")):
+        for machine, arch in (("x86_64", "x64"), ("aarch64", "arm64")):
+            picked = updater.pick_release_asset(assets, platform="linux", machine=machine, package_format=fmt)
+            assert picked is not None and picked["name"] == f"Nandland-Studio-Linux-{arch}.{ext}"
+        # A release without this format must not fall back to a .deb or .tar.gz.
+        others = [a for a in assets if not a["name"].endswith(ext)]
+        assert updater.pick_release_asset(others, platform="linux", machine="x86_64", package_format=fmt) is None
+
+
+def test_linux_package_format_reads_marker(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setattr(updater.sys, "executable", str(tmp_path / "NandlandStudio"))
+    for fmt in ("deb", "rpm", "appimage", "flatpak"):
+        (tmp_path / "package-format").write_text(fmt + "\n", encoding="utf-8")
+        assert updater._linux_package_format() == fmt
+
+
+def test_auto_install_support_per_linux_format(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    def can(name: str) -> bool:
+        return updater._can_auto_install_asset(name, f"https://github.com/r/{name}", plat="linux")
+
+    monkeypatch.setattr(updater.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(updater, "_rpm_install_command", lambda _path: "pkexec dnf install -y x")
+    assert can("Nandland-Studio-Linux-x64.rpm") is True
+    monkeypatch.setattr(updater, "_rpm_install_command", lambda _path: None)
+    assert can("Nandland-Studio-Linux-x64.rpm") is False
+
+    monkeypatch.delenv("APPIMAGE", raising=False)
+    assert can("Nandland-Studio-Linux-x64.AppImage") is False
+    image = tmp_path / "Studio.AppImage"
+    image.write_bytes(b"")
+    monkeypatch.setenv("APPIMAGE", str(image))
+    assert can("Nandland-Studio-Linux-x64.AppImage") is True
+
+    assert can("Nandland-Studio-Linux-x64.flatpak") is False

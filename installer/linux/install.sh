@@ -21,6 +21,8 @@ Download a prebuilt Linux package from:
   https://github.com/russell-merrick/nandland-studio/releases/latest
 
   - Debian / Ubuntu / Mint / Pop!_OS: Nandland-Studio-Linux-x64.deb (or Nandland-Studio-Linux-arm64.deb)
+  - Fedora / openSUSE: Nandland-Studio-Linux-x64.rpm (or Nandland-Studio-Linux-arm64.rpm)
+  - Any distro: Nandland-Studio-Linux-x64.AppImage or .flatpak (or the arm64 versions)
   - Other distros (portable tarball): Nandland-Studio-Linux-x64.tar.gz (or Nandland-Studio-Linux-arm64.tar.gz)
 
 Skip the "Source code (zip)" and "Source code (tar.gz)" links at the bottom of the Releases page.

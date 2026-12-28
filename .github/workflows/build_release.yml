@@ -137,9 +137,18 @@ jobs:
           ditto -c -k --keepParent dist/NandlandStudio.app Nandland-Studio-macOS-AppleSilicon.zip
           hdiutil create -volname "Nandland Studio" -srcfolder dist/NandlandStudio.app -ov -format UDZO Nandland-Studio-macOS-arm64.dmg
 
-      - name: Build Linux .deb and .tar.gz
+      - name: Install Linux packaging tools
         if: runner.os == 'Linux'
-        run: python scripts/build_linux_packages.py --out-dir .
+        run: sudo apt-get update && sudo apt-get install -y rpm flatpak
+
+      - name: Build Linux .deb, .rpm, .AppImage, .flatpak, and .tar.gz
+        if: runner.os == 'Linux'
+        run: |
+          # Flatpak compression is single-threaded and takes far longer than the rest, so run it alongside them.
+          python scripts/build_linux_packages.py --out-dir . --format flatpak &
+          flatpak_pid=$!
+          python scripts/build_linux_packages.py --out-dir . --format deb --format tar.gz --format rpm --format appimage
+          wait "$flatpak_pid"
 
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
@@ -165,6 +174,9 @@ jobs:
           name: ${{ matrix.artifact }}
           path: |
             ${{ matrix.artifact }}.deb
+            ${{ matrix.artifact }}.rpm
+            ${{ matrix.artifact }}.AppImage
+            ${{ matrix.artifact }}.flatpak
             ${{ matrix.artifact }}.tar.gz
           if-no-files-found: error
 
@@ -194,6 +206,9 @@ jobs:
               cd ~/Downloads && sudo apt install ./Nandland-Studio-Linux-x64.deb
               ```
               *(the `./` is required so `apt` installs the local file)*
+            - **Linux (Fedora / openSUSE):** `Nandland-Studio-Linux-x64.rpm` (or `Nandland-Studio-Linux-arm64.rpm`), then run `sudo dnf install ./Nandland-Studio-Linux-x64.rpm` (Fedora) or `sudo zypper install --allow-unsigned-rpm ./Nandland-Studio-Linux-x64.rpm` (openSUSE)
+            - **Linux (AppImage):** `Nandland-Studio-Linux-x64.AppImage` (or `Nandland-Studio-Linux-arm64.AppImage`), then `chmod +x` it and run it — see the [README](https://github.com/russell-merrick/nandland-studio#usb-access-for-appimage-flatpak-and-targz) for USB access
+            - **Linux (Flatpak):** `Nandland-Studio-Linux-x64.flatpak` (or `Nandland-Studio-Linux-arm64.flatpak`), then run `flatpak install --user ./Nandland-Studio-Linux-x64.flatpak` — see the [README](https://github.com/russell-merrick/nandland-studio#usb-access-for-appimage-flatpak-and-targz) for USB access
             - **Linux (other distros / portable):** `Nandland-Studio-Linux-x64.tar.gz` (or `Nandland-Studio-Linux-arm64.tar.gz`), extract it, and run `./install.sh`
           files: |
             Nandland-Studio-Setup.exe
@@ -201,6 +216,12 @@ jobs:
             Nandland-Studio-macOS-AppleSilicon.zip
             Nandland-Studio-macOS-arm64.dmg
             Nandland-Studio-Linux-x64.deb
+            Nandland-Studio-Linux-x64.rpm
+            Nandland-Studio-Linux-x64.AppImage
+            Nandland-Studio-Linux-x64.flatpak
             Nandland-Studio-Linux-x64.tar.gz
             Nandland-Studio-Linux-arm64.deb
+            Nandland-Studio-Linux-arm64.rpm
+            Nandland-Studio-Linux-arm64.AppImage
+            Nandland-Studio-Linux-arm64.flatpak
             Nandland-Studio-Linux-arm64.tar.gz

@@ -8,6 +8,7 @@ import platform as _platform
 import re
 import shlex
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,18 @@ _ALLOWED_DOWNLOAD_HOSTS = {
     "release-assets.githubusercontent.com",
 }
 _CACHE_TTL_S = 1800.0
+_LINUX_ASSET_SUFFIXES = {
+    "deb": ".deb",
+    "tar.gz": ".tar.gz",
+    "rpm": ".rpm",
+    "appimage": ".appimage",
+    "flatpak": ".flatpak",
+}
+_LINUX_CA_BUNDLES = (
+    "/etc/ssl/certs/ca-certificates.crt",  # Debian, Ubuntu, Arch, Flatpak runtime
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",  # Fedora, RHEL
+    "/etc/ssl/ca-bundle.pem",  # openSUSE
+)
 _cache: dict = {"checked_at": 0.0, "data": None}
 
 
@@ -56,19 +69,24 @@ def _linux_arch_tag(machine: str | None = None) -> str:
     return "arm64" if m in {"arm64", "aarch64"} else "x64"
 
 
-def _is_linux_deb_install() -> bool:
-    """Return True if running from the system /opt/nandland-studio .deb install (or default when not on Linux)."""
-    if not sys.platform.startswith("linux"):
-        return True
+def _linux_package_format() -> str:
+    """Return how this Linux build was installed: deb, rpm, appimage, flatpak, or tar.gz."""
     try:
-        exe = str(Path(sys.executable).resolve())
+        exe = Path(sys.executable).resolve()
     except OSError:
-        exe = str(sys.executable)
-    if exe.startswith("/opt/nandland-studio"):
-        return True
-    if "nandland-studio-app" in exe:
-        return False
-    return bool(shutil.which("apt-get") or shutil.which("dpkg"))
+        exe = Path(sys.executable)
+    # Written by scripts/build_linux_packages.py.
+    try:
+        marker = (exe.parent / "package-format").read_text(encoding="utf-8").strip()
+    except OSError:
+        marker = ""
+    if marker in _LINUX_ASSET_SUFFIXES:
+        return marker
+    if str(exe).startswith("/opt/nandland-studio"):
+        return "deb"
+    if "nandland-studio-app" in str(exe):
+        return "tar.gz"
+    return "deb" if shutil.which("apt-get") or shutil.which("dpkg") else "tar.gz"
 
 
 def pick_release_asset(
@@ -76,7 +94,7 @@ def pick_release_asset(
     platform: str | None = None,
     *,
     machine: str | None = None,
-    prefer_deb: bool | None = None,
+    package_format: str | None = None,
 ) -> dict | None:
     """Pick the best installer asset for the current OS and CPU architecture."""
     plat = platform or sys.platform
@@ -86,17 +104,43 @@ def pick_release_asset(
         prefs = (".dmg", "macos", ".zip")
     else:
         arch = _linux_arch_tag(machine)
-        use_deb = _is_linux_deb_install() if prefer_deb is None else prefer_deb
-        if use_deb:
+        fmt = package_format or _linux_package_format()
+        if fmt == "deb":
             prefs = (f"linux-{arch}.deb", f"linux-{arch}.tar.gz", ".deb", ".tar.gz", ".zip")
-        else:
+        elif fmt == "tar.gz":
             prefs = (f"linux-{arch}.tar.gz", f"linux-{arch}.deb", ".tar.gz", ".deb", ".zip")
+        else:
+            # Never cross-install another format over an rpm, AppImage, or Flatpak.
+            prefs = (f"linux-{arch}{_LINUX_ASSET_SUFFIXES[fmt]}",)
 
     for suffix in prefs:
         for asset in assets or []:
             name = str(asset.get("name") or "").lower()
             if suffix in name and asset.get("browser_download_url"):
                 return asset
+    return None
+
+
+def _appimage_path() -> Path | None:
+    """Path of the running .AppImage file, if it can be replaced in place."""
+    raw = os.environ.get("APPIMAGE")
+    if not raw:
+        return None
+    path = Path(raw)
+    if path.is_file() and os.access(path, os.W_OK) and os.access(path.parent, os.W_OK):
+        return path
+    return None
+
+
+def _rpm_install_command(rpm_path: str) -> str | None:
+    """Shell command that installs a local .rpm as root, or None if this system can't do it live."""
+    if not shutil.which("pkexec") or Path("/run/ostree-booted").exists():
+        return None
+    q_rpm = shlex.quote(rpm_path)
+    if shutil.which("dnf"):
+        return f"pkexec dnf install -y {q_rpm}"
+    if shutil.which("zypper"):
+        return f"pkexec zypper --non-interactive install --allow-unsigned-rpm {q_rpm}"
     return None
 
 
@@ -121,7 +165,27 @@ def _can_auto_install_asset(asset_name: str | None, asset_url: str | None, *, pl
             return True
         if lower.endswith(".deb"):
             return bool(shutil.which("pkexec") and (shutil.which("apt-get") or shutil.which("dpkg")))
+        if lower.endswith(".rpm"):
+            return _rpm_install_command(asset_name) is not None
+        if lower.endswith(".appimage"):
+            return _appimage_path() is not None
+        # .flatpak: the sandbox can't install packages on the host, so the UI offers a download instead.
     return False
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Default TLS verification, plus the host's CA bundle on Linux.
+
+    The bundled OpenSSL has Ubuntu's certificate paths compiled in, which don't exist on
+    Fedora, openSUSE, or in the Flatpak runtime.
+    """
+    ctx = ssl.create_default_context()
+    if sys.platform.startswith("linux") and getattr(sys, "frozen", False):
+        for bundle in _LINUX_CA_BUNDLES:
+            if os.path.isfile(bundle):
+                ctx.load_verify_locations(cafile=bundle)
+                break
+    return ctx
 
 
 def _fetch_latest_release() -> dict:
@@ -132,7 +196,7 @@ def _fetch_latest_release() -> dict:
             "Accept": "application/vnd.github+json",
         },
     )
-    with urllib.request.urlopen(req, timeout=6) as resp:
+    with urllib.request.urlopen(req, timeout=6, context=_ssl_context()) as resp:
         return json.load(resp)
 
 
@@ -219,13 +283,13 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
         raise ValueError("Refusing to download update from an untrusted host.")
     safe_name = re.sub(r"[^A-Za-z0-9._\-]", "_", Path(asset_name).name)
     lower = safe_name.lower()
-    if not lower.endswith((".exe", ".dmg", ".deb", ".tar.gz")):
+    if not lower.endswith((".exe", ".dmg", ".deb", ".tar.gz", ".rpm", ".appimage")):
         raise ValueError(f"Unsupported installer format: {safe_name}")
 
     dest = Path(tempfile.gettempdir()) / safe_name
     part = dest.with_name(safe_name + ".part")
     req = urllib.request.Request(asset_url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=180) as resp, part.open("wb") as out:
+    with urllib.request.urlopen(req, timeout=180, context=_ssl_context()) as resp, part.open("wb") as out:
         while True:
             chunk = resp.read(256 * 1024)
             if not chunk:
@@ -282,6 +346,33 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
                 "nohup /opt/nandland-studio/NandlandStudio >/dev/null 2>&1 &\n"
             )
             _launch_unix_updater_script(script)
+        elif lower.endswith(".rpm"):
+            install_cmd = _rpm_install_command(str(dest))
+            if install_cmd is None:
+                raise ValueError("Auto-install of .rpm needs pkexec and dnf or zypper.")
+            script = (
+                "sleep 1.0\n"
+                f"{install_cmd}\n"
+                f"rm -f {q_dest}\n"
+                "nohup /opt/nandland-studio/NandlandStudio >/dev/null 2>&1 &\n"
+            )
+            _launch_unix_updater_script(script)
+        elif lower.endswith(".appimage"):
+            target = _appimage_path()
+            if target is None:
+                raise ValueError("Could not find a writable AppImage file to update.")
+            q_target = shlex.quote(str(target))
+            q_new = shlex.quote(f"{target}.new")
+            # Copy next to the target first so the final mv is an atomic rename.
+            script = (
+                "sleep 1.0\n"
+                f"cp {q_dest} {q_new}\n"
+                f"chmod 755 {q_new}\n"
+                f"mv -f {q_new} {q_target}\n"
+                f"rm -f {q_dest}\n"
+                f"nohup {q_target} >/dev/null 2>&1 &\n"
+            )
+            _launch_unix_updater_script(script)
         elif lower.endswith(".tar.gz"):
             stage = Path(tempfile.gettempdir()) / f"nandland_studio_tar_{os.getpid()}"
             q_stage = shlex.quote(str(stage))
@@ -296,5 +387,5 @@ def download_and_launch_installer(asset_url: str, asset_name: str) -> Path:
             )
             _launch_unix_updater_script(script)
         else:
-            raise ValueError(f"Auto-install on Linux requires .deb or .tar.gz, got {safe_name}")
+            raise ValueError(f"Auto-install on Linux requires .deb, .rpm, .AppImage, or .tar.gz, got {safe_name}")
     return dest

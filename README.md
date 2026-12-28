@@ -20,12 +20,25 @@ Nandland Studio is a free, open-source browser IDE for learning and building wit
    - **macOS (Apple Silicon):** Download and open [**`Nandland-Studio-macOS-arm64.dmg`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-macOS-arm64.dmg) and drag **Nandland Studio** into Applications. Since the macOS build isn't notarized yet, try opening it once and then allow it under **System Settings → Privacy & Security → Open Anyway** (or run `xattr -cr /Applications/NandlandStudio.app`).
    - **Linux (x64 and arm64):**
      - **Debian / Ubuntu / Mint / Pop!_OS:** Download [**`Nandland-Studio-Linux-x64.deb`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-x64.deb) (or [**`Nandland-Studio-Linux-arm64.deb`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-arm64.deb) for Raspberry Pi / ARM Linux) and install it with `cd ~/Downloads && sudo apt install ./Nandland-Studio-Linux-x64.deb` (or double-click it). The `./` is required so `apt` installs the local file instead of searching remote repositories. Includes the app menu entry and USB udev rules so your board works out of the box.
+     - **Fedora / openSUSE:** Download [**`Nandland-Studio-Linux-x64.rpm`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-x64.rpm) (or [**`Nandland-Studio-Linux-arm64.rpm`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-arm64.rpm)) and install it with `sudo dnf install ./Nandland-Studio-Linux-x64.rpm` on Fedora, or `sudo zypper install --allow-unsigned-rpm ./Nandland-Studio-Linux-x64.rpm` on openSUSE. Also includes the app menu entry and USB udev rules.
+     - **AppImage:** Download [**`Nandland-Studio-Linux-x64.AppImage`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-x64.AppImage) (or [**`Nandland-Studio-Linux-arm64.AppImage`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-arm64.AppImage)), make it executable with `chmod +x`, and run it. Nothing gets installed.
+     - **Flatpak:** Download [**`Nandland-Studio-Linux-x64.flatpak`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-x64.flatpak) (or [**`Nandland-Studio-Linux-arm64.flatpak`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-arm64.flatpak)) and install it with `flatpak install --user ./Nandland-Studio-Linux-x64.flatpak`. Studio opens as a tab in your default browser. To update, download and install the newer `.flatpak`.
      - **Other distros / portable:** Download [**`Nandland-Studio-Linux-x64.tar.gz`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-x64.tar.gz) (or [**`Nandland-Studio-Linux-arm64.tar.gz`**](https://github.com/russell-merrick/nandland-studio/releases/latest/download/Nandland-Studio-Linux-arm64.tar.gz)), extract it, and run `./install.sh` (or launch `./NandlandStudio/NandlandStudio` directly).
      - *Note for Linux arm64:* Upstream `oss-cad-suite` does not ship a prebuilt `ghdl` binary for ARM64 yet, so Verilog and SystemVerilog work out of the box; install `ghdl` from your distro package manager if you want VHDL on ARM64.
+   - *VHDL on Linux* needs a C compiler and the zlib development files, because GHDL uses them to link your design. The Flatpak includes both and the `.rpm` installs them for you. With the other packages, install them from your distro (`sudo apt install gcc zlib1g-dev` on Debian / Ubuntu).
 2. **Pick a project.** Open **Tutorials…** in the left sidebar to load one of 10 guided Verilog and VHDL projects, or create your own file.
 3. **Simulate, Build, and Program.** Click **Simulate** to check your testbench waveforms, **Build** to synthesize and inspect the hardware views, and **Program** to flash your board over USB.
 
 Your projects are saved in `Documents/NandlandStudio` (`~/.local/share/nandland-studio` on Linux), so updating to a newer version won't touch your code.
+
+### USB access for AppImage, Flatpak, and tar.gz
+
+The `.deb` and `.rpm` packages set up USB permissions for you. The other Linux formats can't change system settings, so install the udev rules once and replug your board:
+
+```bash
+sudo curl -fL -o /etc/udev/rules.d/99-nandland-studio.rules https://raw.githubusercontent.com/russell-merrick/nandland-studio/main/installer/linux/99-nandland-studio.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
 
 ## Features
 
